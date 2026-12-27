@@ -1,0 +1,220 @@
+"""Play and Settings tabs. The preview never touches the tournament's deck."""
+
+import os
+from pathlib import Path
+
+from card_art import draw_card
+from felt import Canvas, GOLD, INK, MINT, MUTED, PANEL, TEXT
+from keys import DEFAULTS, LABELS, label, load as load_keys, save as save_keys, use, valid_key
+from portraits import portrait
+from view import card_size, centered_frame
+
+
+LEVELS = ("low", "medium", "high")
+DESCRIPTIONS = {
+    "low": "Outline cards, text seats and no animation",
+    "medium": "Classic cards, flat felt and quick turns",
+    "high": "Pixel cards, shaded felt and animated deals",
+}
+LOGO = (
+    "█▀▀▄   █  █   █  █▀▀▀  █▀▀▄      ▄▀▀▀  █     █   █  █▀▀▄",
+    "█▄▄▀   █  ▀▄ ▄▀  █▀▀   █▄▄▀      █     █     █   █  █▀▀▄",
+    "█  ▀▄  █    ▀    █▄▄▄  █  ▀▄     ▀▄▄▄  █▄▄▄  ▀▄▄▄▀  █▄▄▀",
+)
+
+
+def preference_path():
+    root = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    return Path(root) / "river-club" / "graphics"
+
+
+def load_detail():
+    try:
+        value = preference_path().read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return "high"
+    return value if value in LEVELS else "high"
+
+
+def save_detail(value):
+    path = preference_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value + "\n", encoding="ascii")
+
+
+def preview(c, top, bottom, detail):
+    cw, ch = card_size(c.w, c.h)
+    gap = 2 if c.w >= 100 else 1
+    left = (c.w - 5 * cw - 4 * gap) // 2
+    mid = (top + bottom) // 2
+    c.table(top, bottom, 3, detail)
+    for i, card in enumerate(("Tc", "Jh", "Qs", "Kd", "As")):
+        x = left + i * (cw + gap)
+        y = mid - ch // 2 + (abs(2 - i) - 1 if bottom - top >= ch + 4 else 0)
+        draw_card(c, x, y, card, cw, ch, detail=detail)
+    if c.color and detail != "low":
+        portrait(c, left // 2 - 4, mid - 2, 1)
+        portrait(c, c.w - left // 2 - 4, mid - 2, 2)
+
+
+def menu_frame(size, color, game, settings, detail, notice=""):
+    columns, rows = size
+    resume = game.hand is not None
+    action = "Resume table" if resume else "Play solo"
+    if resume:
+        summary = f"Hand #{game.number}   ·   Your stack {game.players[0].stack:,}   ·   Pot {game.hand.pot:,}"
+    else:
+        summary = f"No-limit Hold'em   ·   {len(game.players)} seats   ·   {game.players[0].stack:,} chips   ·   Blinds 5/10"
+    if columns < 76 or rows < 21:
+        if settings == "keys":
+            lines = ["SETTINGS / Keys"]
+            lines += [f"{LABELS[action]}: {label(action)}" for action in DEFAULTS]
+            lines += ["[Enter] Done   [Esc] Cancel"]
+            return "\n".join(lines)
+        if settings:
+            return (f"SETTINGS / Graphics: {detail.title()}\n[1] Low  [2] Medium  [3] High\n"
+                    "[K] Key bindings\nFull table needs 76 × 21\n[Enter] Apply   [Esc] Cancel")
+        lan = "" if resume else "[H] Host LAN   [J] Join LAN\n"
+        return (f"RIVER CLUB\n{summary}\n{notice or 'Graphics: ' + detail.title()}\n"
+                f"[Enter] {action}\n{lan}[S] Settings   [Q] Quit")
+
+    w, h = min(126, columns - 2), min(38, rows - 1)
+    c = Canvas(w, h, color)
+    c.fill(0, 0, w, 1, PANEL)
+    c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
+    for i, tab in enumerate(("Play", "Settings")):
+        active = bool(settings) if i else not settings
+        text = f"› {tab} ‹" if active else tab
+        c.write(w // 2 - 15 + 15 * i, 0, text.center(15), INK if active else MUTED,
+                MINT if active else PANEL, active)
+    c.write(w - 16, 0, "[Tab] Switch", MUTED)
+    top = 6 if h < 28 else 8
+    bottom = h - top - 1
+    if settings != "keys":
+        preview(c, top, bottom, detail)
+
+    if settings == "keys":
+        c.center(2, "K E Y   B I N D I N G S", GOLD, bold=True)
+        actions = list(DEFAULTS)
+        columns_n = 2 if w >= 90 else 1
+        for i, action in enumerate(actions):
+            col, row = i % columns_n, i // columns_n
+            text = f"[{(i + 1) % 10}] {LABELS[action]:<14} [{label(action)}]"
+            c.write(8 + col * (w // 2), 5 + row, text, TEXT, bold=True)
+        c.center(h - 3, "Press 1-9 or 0, then the new key.  [D] Defaults", MUTED)
+        button = "[Enter] Save keys"
+        footer = "[Esc] Cancel"
+        y = h - 3 if h < 28 else h - 4
+        c.write((w - 32) // 2, y, button.center(32), INK, MINT, True)
+        c.center(h - 1, notice or footer, GOLD if notice else MUTED)
+        return centered_frame(c.render(), columns, rows, w, h)
+    if settings:
+        c.center(top - 4, "G R A P H I C S   D E T A I L", GOLD, bold=True)
+        for i, level in enumerate(LEVELS):
+            active = detail == level
+            text = f"[{i + 1}] {level.title()}"
+            if active:
+                text = "◆ " + text
+            c.write(w // 2 - 25 + 17 * i, top - 2, text.center(16), INK if active else TEXT,
+                    MINT if active else PANEL, active)
+        c.center(bottom + 2, DESCRIPTIONS[detail], TEXT)
+        button = "[Enter] Apply graphics"
+        footer = "[← / →] Preview     [1–3] Select     [K] Keys     [Esc] Cancel"
+    else:
+        for j, line in enumerate(LOGO):
+            c.center(top - 4 + j, line, GOLD, bold=True)
+        c.center(bottom + 2, summary, TEXT)
+        button = "[Enter] " + action
+        footer = f"[S] Settings   ·   Graphics: {detail.title()}      [Q] Quit"
+    y = h - 3 if h < 28 else h - 4
+    buttons = [(button, 32, MINT)]
+    if not settings and not resume:
+        buttons = [(button, 22, MINT), ("[H] Host LAN", 20, GOLD), ("[J] Join LAN", 20, 0x8CCBFF)]
+    x = (w - sum(size for _, size, _ in buttons) - 2 * (len(buttons) - 1)) // 2
+    for text, size, bg in buttons:
+        if h >= 28 and color:
+            c.write(x, y - 1, "▄" * size, bg)
+            c.write(x, y + 1, "▀" * size, bg)
+        c.write(x, y, text.center(size), INK, bg, True)
+        x += size + 2
+    c.center(h - 1, notice or footer, GOLD if notice else MUTED)
+    return centered_frame(c.render(), columns, rows, w, h)
+
+
+def open_menu(term, game, settings=False):
+    """Return True to start/resume, 'host'/'join' for LAN, or False to quit."""
+    direct = settings and game.hand is not None
+    pending = term.detail
+    pending_keys = load_keys()
+    notice = ""
+    choosing = None
+    while True:
+        if settings == "keys":
+            use(pending_keys)
+        term.show_menu(game, settings, pending, notice)
+        key = term.key(watch_size=True)
+        if key == "resize":
+            continue
+        notice = ""
+        if settings == "keys":
+            if choosing:
+                if key == "escape":
+                    choosing = None
+                elif valid_key(key) and (key == pending_keys[choosing] or key not in pending_keys.values()):
+                    pending_keys[choosing] = key
+                    choosing = None
+                elif valid_key(key):
+                    notice = "That key is already used."
+                else:
+                    notice = "Use a single letter, digit, or symbol."
+                continue
+            actions = list(DEFAULTS)
+            if len(key) == 1 and key in "1234567890":
+                choosing = actions[9 if key == "0" else int(key) - 1]
+                notice = f"Press the new key for {LABELS[choosing]}."
+            elif key == "d":
+                pending_keys = dict(DEFAULTS)
+            elif key == "":
+                try:
+                    save_keys(pending_keys)
+                except OSError:
+                    notice = "Keys applied for this session only. Could not save preferences."
+                    use(pending_keys)
+                settings = True
+            elif key in ("escape", "q"):
+                pending_keys = load_keys()
+                use(pending_keys)
+                settings = True
+            continue
+        if settings:
+            if key == "k":
+                settings = "keys"
+                pending_keys = load_keys()
+            elif key in ("left", "up", "right", "down"):
+                delta = -1 if key in ("left", "up") else 1
+                pending = LEVELS[(LEVELS.index(pending) + delta) % len(LEVELS)]
+            elif key in ("1", "2", "3"):
+                pending = LEVELS[int(key) - 1]
+            elif key == "":
+                term.detail = pending
+                try:
+                    save_detail(pending)
+                except OSError:
+                    notice = "Applied for this session only. Could not save preferences."
+                if game.hand is not None and not notice:
+                    return True
+                settings = False
+            elif key in ("escape", "tab", "p", "q"):
+                if direct and key == "escape":
+                    return True
+                pending = term.detail
+                settings = False
+                direct = False
+        elif game.hand is None and key in ("h", "j"):
+            return "host" if key == "h" else "join"
+        elif key in ("tab", "s", "right", "left", "up", "down"):
+            settings = True
+        elif key in ("", "p") or (key in ("escape", "m") and game.hand is not None):
+            return True
+        elif key == "q":
+            return False

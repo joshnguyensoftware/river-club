@@ -1,0 +1,83 @@
+import os
+import random
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from cli import Game
+from menu import LEVELS, load_detail, menu_frame, open_menu, preference_path
+from view import View, width
+
+
+class MenuTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state = patch.dict(os.environ, XDG_STATE_HOME=tmp.name)
+        state.start()
+        self.addCleanup(state.stop)
+        self.game = Game(SimpleNamespace(bots=5, stack=1000, level=8), random.Random(11))
+        self.term = Mock(detail="high")
+
+    def test_preview_cancel_and_quit_do_not_save_or_deal(self):
+        self.term.key.side_effect = ["tab", "1", "resize", "escape", "q"]
+        self.assertFalse(open_menu(self.term, self.game))
+        self.assertEqual(self.term.detail, "high")
+        self.assertFalse(preference_path().exists())
+        self.assertIsNone(self.game.hand)
+
+    def test_host_and_join_are_only_on_the_opening_menu(self):
+        for key, mode in (("h", "host"), ("j", "join")):
+            self.term.key.side_effect = [key]
+            self.assertEqual(open_menu(self.term, self.game), mode)
+        self.assertIsNone(self.game.hand)
+        self.game.deal()
+        self.term.key.side_effect = ["j", "h", ""]
+        self.assertIs(open_menu(self.term, self.game), True)
+
+    def test_apply_and_reload(self):
+        self.assertEqual(load_detail(), "high")
+        self.term.key.side_effect = ["s", "left", "", ""]
+        self.assertTrue(open_menu(self.term, self.game))
+        self.assertEqual(self.term.detail, "medium")
+        self.assertEqual(load_detail(), "medium")
+        preference_path().write_text("corrupt")
+        self.assertEqual(load_detail(), "high")
+
+    def test_mid_hand_switch_preserves_cards_action_and_rng(self):
+        self.game.deal()
+        h = self.game.hand
+        before = (h.actor, h.pot, h.players[0].hole[:], h.deck[:], self.game.rng.getstate())
+        self.term.key.side_effect = ["2", "escape"]
+        self.assertTrue(open_menu(self.term, self.game, settings=True))
+        self.assertEqual(self.term.detail, "high")
+        self.term.key.side_effect = ["1", ""]
+        self.assertTrue(open_menu(self.term, self.game, settings=True))
+        self.assertEqual(load_detail(), "low")
+        self.assertIs(self.game.hand, h)
+        self.assertEqual(before, (h.actor, h.pot, h.players[0].hole, h.deck, self.game.rng.getstate()))
+
+    def test_unwritable_state_keeps_session_playable(self):
+        self.term.key.side_effect = ["tab", "right", "", ""]
+        with patch("menu.save_detail", side_effect=PermissionError):
+            self.assertTrue(open_menu(self.term, self.game))
+        self.assertIn("session only", self.term.show_menu.call_args.args[-1])
+        self.assertEqual(self.term.detail, "low")
+
+    def test_both_tabs_fit_and_presets_change_the_table(self):
+        self.game.deal()
+        for size in [(60, 18), (76, 21), (80, 24), (110, 32), (128, 40), (160, 48)]:
+            for settings in (False, True):
+                for detail in LEVELS:
+                    for color in (False, True):
+                        frame = menu_frame(size, color, self.game, settings, detail)
+                        self.assertLess(len(frame.splitlines()), size[1])
+                        self.assertLessEqual(max(map(width, frame.splitlines())), size[0])
+                        if not color:
+                            self.assertNotIn("\033", frame)
+        frames = {View(128, 40, detail=d).table(self.game.hand, 1, 0) for d in LEVELS}
+        self.assertEqual(len(frames), 3)
+        for frame in frames:
+            self.assertIn("[M] Menu", frame)
+            self.assertIn("[Q] Quit", frame)

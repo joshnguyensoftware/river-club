@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Club - No-limit Texas Hold'em in your terminal</title>
+<meta name="description" content="Play no-limit Texas Hold'em in a terminal, solo against computer players or with friends on your local network. No real money, no accounts.">
+<meta name="theme-color" content="#09121E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="River Club">
+<meta property="og:description" content="No-limit Texas Hold'em in your terminal. Solo or on your local network. No real money, no accounts.">
+<meta property="og:url" content="__BASE_URL__/">
+<meta property="og:image" content="__BASE_URL__/preview.png">
+<link rel="canonical" href="__BASE_URL__/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2309121E'/%3E%3Ctext x='50' y='76' font-size='76' text-anchor='middle' fill='%23FFD080'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --navy: #09121E;
+    --panel: #132434;
+    --mint: #60F2C1;
+    --gold: #FFD080;
+    --felt: #0D6255;
+    --red: #FF8A93;
+    --text: #E9F1F7;
+    --muted: #A9BCCB;
+    --line: #26425A;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--navy);
+    color: var(--text);
+    font: 1.0625rem/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--mint); text-underline-offset: 3px; }
+  a:hover { color: var(--gold); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .wrap { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+
+  header {
+    text-align: center;
+    padding: 3rem 0 6rem;
+    background: radial-gradient(ellipse at 50% 30%, var(--felt), #093F39 55%, var(--navy) 100%);
+  }
+  .suits { font-size: 1.6rem; letter-spacing: .6rem; margin-right: -.6rem; }
+  .suits .dark { color: var(--text); }
+  .suits .red { color: var(--red); }
+  h1 {
+    margin: .5rem 0 0;
+    color: var(--gold);
+    font: 700 clamp(2.4rem, 10vw, 4.25rem)/1.1 var(--mono);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .tagline { margin: .75rem auto 0; max-width: 34rem; font-size: 1.2rem; }
+  .facts { margin: .5rem 0 0; color: var(--mint); font-weight: 600; }
+
+  figure { margin: -4rem 0 0; }
+  figure a { display: block; }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  }
+
+  section { margin-top: 3rem; }
+  h2 { margin: 0 0 1rem; color: var(--gold); font-size: 1.5rem; line-height: 1.3; }
+  h2 .pip { margin-right: .5rem; color: var(--mint); }
+  h3 { margin: 0 0 .5rem; color: var(--mint); font-size: 1.15rem; }
+  p { margin: 0 0 1rem; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+  li { margin-bottom: .4rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+  .card > :last-child { margin-bottom: 0; }
+  .install { border: 2px solid var(--mint); }
+
+  code, kbd, pre { font-family: var(--mono); }
+  code { color: var(--mint); font-size: .92em; overflow-wrap: anywhere; }
+  pre {
+    margin: 0 0 1rem;
+    padding: .9rem 1rem;
+    background: var(--navy);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: .95rem;
+  }
+  pre code { font-size: 1em; }
+  .command { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; margin-bottom: 1rem; }
+  .command pre { flex: 1 1 18rem; min-width: 0; margin: 0; }
+  button {
+    flex: 0 0 auto;
+    min-height: 3rem;
+    min-width: 7.5rem;
+    padding: .5rem 1.25rem;
+    background: var(--mint);
+    color: var(--navy);
+    border: 0;
+    border-radius: 8px;
+    font: 700 1rem/1.2 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  button:hover { background: var(--gold); }
+  button[hidden] { display: none; }
+  .button {
+    display: inline-block;
+    padding: .65rem 1.2rem;
+    border: 2px solid var(--gold);
+    border-radius: 8px;
+    color: var(--gold);
+    font-weight: 700;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .button:hover { background: var(--gold); color: var(--navy); }
+
+  .columns { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+  kbd {
+    display: inline-block;
+    min-width: 1.9em;
+    padding: 0 .4em;
+    background: var(--navy);
+    border: 1px solid var(--line);
+    border-bottom-width: 3px;
+    border-radius: 6px;
+    color: var(--gold);
+    font-size: .92em;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: .6rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+  .keys li { margin: 0; }
+  .keys kbd { margin-right: .5rem; }
+  .note { color: var(--muted); font-size: .95rem; }
+
+  footer {
+    margin-top: 4rem;
+    padding: 1.5rem 0 2rem;
+    border-top: 4px solid var(--felt);
+    color: var(--muted);
+    text-align: center;
+    font-size: .95rem;
+  }
+  footer p { margin: .25rem 0; }
+
+  @media (max-width: 34rem) {
+    header { padding-top: 2rem; }
+    figure { margin-top: -4.5rem; }
+    .wrap { padding: 0 .9rem; }
+    .card { padding: 1.1rem; }
+    button { flex-grow: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="suits" aria-hidden="true"><span class="dark">&#9824;</span><span class="red">&#9829;&#65038;</span><span class="red">&#9830;&#65038;</span><span class="dark">&#9827;</span></div>
+    <h1>River Club</h1>
+    <p class="tagline">No-limit Texas Hold'em that runs in your terminal. Play solo against the computer, or with friends on your local network.</p>
+    <p class="facts">No real money. No accounts.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <figure>
+    <a href="preview.png">
+      <img src="preview.png" width="1280" height="820" alt="River Club in a terminal: a green felt poker table with six seated players, four community cards on the board, your ace and king at the bottom, and buttons to fold, call, raise or go all-in.">
+    </a>
+  </figure>
+
+  <section class="card install" aria-labelledby="install-title">
+    <h2 id="install-title"><span class="pip" aria-hidden="true">&#9824;</span>Install</h2>
+    <p>Open a terminal on Linux or macOS, paste this line and press Enter. Check the <a href="#requirements">requirements</a> first.</p>
+    <div class="command">
+      <pre><code id="install-command">curl -fsSL __BASE_URL__/get.sh | sh</code></pre>
+      <button type="button" id="copy" hidden>Copy</button>
+    </div>
+    <p>Then start the game:</p>
+    <pre><code>river-club</code></pre>
+    <p>If the shell cannot find it, run this instead:</p>
+    <pre><code>~/.local/bin/river-club</code></pre>
+    <p class="note">On Linux, the installer also adds River Club to your app launcher.</p>
+  </section>
+
+  <section class="card" aria-labelledby="manual-title">
+    <h2 id="manual-title"><span class="pip" aria-hidden="true">&#9827;</span>Manual download</h2>
+    <p>Prefer to do it by hand? Download the archive:</p>
+    <p><a class="button" href="river-club.tar.gz" download>Download river-club.tar.gz</a></p>
+    <p>Then, in the folder where you saved it, run:</p>
+    <pre><code>tar -xzf river-club.tar.gz &amp;&amp; cd river-club &amp;&amp; ./install.sh</code></pre>
+  </section>
+
+  <section class="card" id="requirements" aria-labelledby="requirements-title">
+    <h2 id="requirements-title"><span class="pip" aria-hidden="true">&#9830;&#65038;</span>Requirements</h2>
+    <ul>
+      <li><strong>Linux or macOS.</strong> Windows is not supported yet.</li>
+      <li><strong>Python 3.10 or newer.</strong> On a Mac, the Python that comes with Apple's developer tools can be older, so you may need to install one from <a href="https://www.python.org/downloads/">python.org</a>.</li>
+      <li><strong>A UTF-8 terminal</strong> at least 76&times;21 (76 columns wide, 21 rows tall).</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="play-title">
+    <h2 id="play-title"><span class="pip" aria-hidden="true">&#9829;&#65038;</span>How to play</h2>
+    <div class="columns">
+      <div class="card">
+        <h3>Solo</h3>
+        <p>Sit down at the table and play against computer players.</p>
+      </div>
+      <div class="card">
+        <h3>With friends on a LAN (2&ndash;6 players)</h3>
+        <ol>
+          <li>One player presses <kbd>H</kbd> on the Play tab to host, then picks a table name and a player name.</li>
+          <li>The host shares the invite.</li>
+          <li>Everyone else presses <kbd>J</kbd> on the Play tab to join, and picks a player name.</li>
+          <li>Press <kbd>T</kbd> to chat.</li>
+        </ol>
+        <p class="note">LAN games use TCP port 47321. Traffic is <strong>not encrypted</strong>, so only play on a network you trust.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="keys-title">
+    <h2 id="keys-title"><span class="pip" aria-hidden="true">&#9824;</span>Default keys</h2>
+    <ul class="keys">
+      <li><kbd>C</kbd>Check / call</li>
+      <li><kbd>F</kbd>Fold</li>
+      <li><kbd>R</kbd>Raise</li>
+      <li><kbd>A</kbd>All-in</li>
+      <li><kbd>H</kbd>Hand log</li>
+      <li><kbd>?</kbd>Help</li>
+      <li><kbd>M</kbd>Menu</li>
+      <li><kbd>Q</kbd>Quit</li>
+    </ul>
+    <p class="note">To remap keys, open Settings and press <kbd>K</kbd>.</p>
+  </section>
+
+  <section class="card" aria-labelledby="updates-title">
+    <h2 id="updates-title"><span class="pip" aria-hidden="true">&#9827;</span>Updates</h2>
+    <p>River Club checks for a new version each time it starts. If there is one, it verifies the download's checksum and updates itself.</p>
+    <p>If it cannot reach this site, it just starts the version you already have. To skip the check, start it like this:</p>
+    <pre><code>river-club --no-update</code></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>River Club version __VERSION__</p>
+    <p>No real money. No accounts.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var button = document.getElementById("copy");
+  var command = document.getElementById("install-command");
+  button.hidden = false;
+
+  function select() {
+    var range = document.createRange();
+    range.selectNodeContents(command);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function done(text) {
+    button.textContent = text;
+    setTimeout(function () { button.textContent = "Copy"; }, 2500);
+  }
+
+  function fallback() {
+    select();
+    done("Press Ctrl/\u2318+C");
+  }
+
+  button.addEventListener("click", function () {
+    if (!navigator.clipboard) return fallback();
+    navigator.clipboard.writeText(command.textContent).then(function () { done("Copied!"); }, fallback);
+  });
+})();
+</script>
+</body>
+</html>

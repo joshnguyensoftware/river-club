@@ -1,0 +1,463 @@
+"""River Club: play a freezeout tournament from a terminal."""
+
+import argparse
+from contextlib import ExitStack
+import os
+import random
+import secrets
+import select
+import shutil
+import sys
+import time
+from textwrap import wrap
+
+if os.name == "posix":
+    import termios
+    import tty
+
+import bots
+from engine import Hand, Player, positions
+from felt import GOLD, INK, style
+from keys import action_for, help_text, load as load_keys, use
+from lan import PORT, Dealer, connect
+from lan_client import Session
+from menu import LEVELS, load_detail, menu_frame, open_menu
+from room import Room, valid_chat, valid_name, valid_table
+from update import maybe_update
+from version import APP_VERSION
+from view import View
+
+
+NAMES = ("You", "Nova", "Otis", "Juno", "Ash", "Pip")
+
+
+
+class Terminal:
+    def __init__(self, args):
+        self.live = (not args.plain and os.name == "posix" and sys.stdin.isatty()
+                     and sys.stdout.isatty() and (args.color or os.environ.get("TERM") != "dumb")
+                     and sys.stdout.encoding.lower().replace("-", "") == "utf8")
+        self.color = args.color if args.color is not None else "NO_COLOR" not in os.environ
+        self.detail = args.graphics or (load_detail() if self.live else "high")
+        use(load_keys())
+        self.animate = self.live and not args.fast
+        self.size = None
+
+    def __enter__(self):
+        if self.live:
+            self.fd = sys.stdin.fileno()
+            self.saved = termios.tcgetattr(self.fd)
+            print("\033[?1049h\033[?25l", end="", flush=True)
+            tty.setcbreak(self.fd, termios.TCSANOW)
+        return self
+
+    def __exit__(self, *exc):
+        if self.live:
+            termios.tcsetattr(self.fd, termios.TCSAFLUSH, self.saved)
+            print("\033[0m\033[?25h\033[?1049l", end="", flush=True)
+
+    def draw(self, text):
+        if self.live:
+            # Repaint in one synchronized update, including after a resize.
+            frame = text.replace("\n", "\033[K\r\n")
+            print("\033[?2026h\033[H" + frame + "\033[K\r\n\033[J\033[?2026l", end="", flush=True)
+        else:
+            print("\n" + text.replace("·", "-"), flush=True)
+
+    def table(self, game, notice="", *, dealing=False):
+        self.size = shutil.get_terminal_size()
+        view = View(*self.size, self.color, not self.live, self.detail)
+        hand = game.hand
+        if hand is not None and hasattr(game, "chat"):
+            hand.chat = game.chat
+            hand.table_name = getattr(game, "table", "")
+        self.draw(view.table(hand, game.number, game.wins, notice, dealing=dealing))
+
+    def show_menu(self, game, settings, detail, notice):
+        self.size = shutil.get_terminal_size()
+        self.draw(menu_frame(self.size, self.color, game, settings, detail, notice))
+
+    def prompt(self, text):
+        if text and self.color and self.live:
+            return style(GOLD, INK, True) + "  " + text + "\033[0m"
+        return text
+
+    def line(self, prompt, *, lower=True):
+        if self.live:
+            termios.tcsetattr(self.fd, termios.TCSANOW, self.saved)
+            print("\033[?25h", end="")
+        try:
+            text = input(self.prompt(prompt)).strip()
+            return text.lower() if lower else text
+        finally:
+            if self.live:
+                tty.setcbreak(self.fd, termios.TCSANOW)
+                print("\033[?25l", end="", flush=True)
+
+    def key(self, prompt="", *, watch_size=False):
+        if not self.live:
+            return self.line(prompt or "> ")
+        print(self.prompt(prompt), end="", flush=True)
+        if watch_size:
+            while not select.select([self.fd], [], [], 0.25)[0]:
+                if self.size != shutil.get_terminal_size():
+                    return "resize"
+        data = os.read(self.fd, 1)
+        if data in (b"", b"\x04"):
+            raise EOFError
+        if data == b"\t":
+            return "tab"
+        if data == b"\x1b":
+            if not select.select([self.fd], [], [], 0.03)[0]:
+                return "escape"
+            # Consume just this sequence. Never interpret an arrow's A/C as a bet.
+            if os.read(self.fd, 1) not in (b"[", b"O"):
+                return "unknown"
+            while select.select([self.fd], [], [], 0.02)[0]:
+                ch = os.read(self.fd, 1)
+                if not ch or b"@" <= ch <= b"~":
+                    return {b"A": "up", b"B": "down", b"C": "right", b"D": "left",
+                            b"Z": "tab"}.get(ch, "unknown")
+            return "unknown"
+        return data.decode("ascii", "replace").strip().lower()
+
+    def pages(self, game, text):
+        if not self.live:
+            self.draw(text)
+            self.key("[Enter] Back ")
+            return
+        title, body = text.split("\n\n", 1)
+        cols, rows = shutil.get_terminal_size()
+        view = View(cols, rows, self.color, detail=self.detail)
+        width = max(8, min(cols - 8, 72))
+        height = max(1, min(rows - 8, 40))
+        lines = [part for line in body.splitlines() for part in wrap(line, width) or [""]]
+        while lines:
+            page, lines = lines[:height], lines[height:]
+            footer = "[Enter] More   [Q] Back" if lines else "[Enter] Back"
+            if view.full:
+                self.draw(view.table(game.hand, game.number, game.wins, dialog=(title, page, footer)))
+            else:
+                self.draw("\n".join([title, *page, footer]))
+            if self.key() in ("q", "escape"):
+                break
+
+
+def raise_target(hand, value):
+    moves = hand.moves()
+    if moves.minimum is None:
+        raise ValueError("You can't raise here.")
+    if value == "min":
+        return moves.minimum
+    if value in ("half", "pot"):
+        pot = hand.pot + moves.call
+        amount = pot if value == "pot" else (pot + 1) // 2
+        return min(moves.maximum, max(moves.minimum, hand.current + amount))
+    if not value.isascii() or not value.isdigit() or len(value) > 10:
+        raise ValueError("Use a number, min, half or pot.")
+    return int(value)
+
+
+def action_input(term, hand, key, value):
+    """Translate the same controls into a local action or a LAN request."""
+    moves = hand.moves()
+    chosen = action_for(key)
+    if chosen == "fold" or key == "fold":
+        return "fold", 0
+    if chosen == "call" or key in ("call", "check", ""):
+        if moves.call and key in ("", "check"):
+            raise ValueError(f"Check unavailable. Call {moves.call} instead.")
+        return "call", 0
+    if chosen == "allin" or key in ("all-in", "allin"):
+        if moves.minimum is None and moves.call != hand.players[0].stack:
+            raise ValueError("All-in unavailable. Choose a listed move.")
+        target = moves.maximum
+    elif chosen == "raise" or key in ("raise", "bet"):
+        if moves.minimum is None:
+            raise ValueError("You can't raise here.")
+        label = "Raise" if hand.current else "Bet"
+        if not value:
+            value = term.line(f"{label} to {moves.minimum}-{moves.maximum} "
+                              "(min/half/pot, blank cancels): ")
+        if not value:
+            return None
+        target = raise_target(hand, value.strip())
+    else:
+        raise ValueError("Unknown key. Press ? for help.")
+    if target == moves.maximum:
+        if term.key(f"All-in for {hand.players[0].stack} more? [y/N] ") not in ("y", "yes"):
+            return None
+    return ("call", 0) if moves.minimum is None else ("raise", target)
+
+
+def shortcut(term, game, key):
+    chosen = action_for(key)
+    if chosen == "quit" or key == "quit":
+        return False
+    if term.live and (chosen in ("menu", "settings") or key == "escape"):
+        return open_menu(term, game, settings=chosen == "settings")
+    if chosen == "help" or key == "help":
+        term.pages(game, help_text())
+        return True
+    if chosen == "history" or key == "history":
+        term.pages(game, f"HAND #{game.number}  /  Action log\n\n" + "\n".join(game.hand.log))
+        return True
+    return None
+
+
+def player_turn(term, game):
+    hand = game.hand
+    notice = ""
+    while True:
+        term.table(game, notice)
+        key, _, value = term.key(watch_size=True).partition(" ")
+        if key == "resize":
+            continue
+        notice = ""
+        handled = shortcut(term, game, key)
+        if handled is False:
+            return False
+        if handled:
+            continue
+        if hand.done:
+            if key in ("", "n", "next"):
+                return True
+            notice = "Press Enter to continue or Q to quit."
+            continue
+        try:
+            action = action_input(term, hand, key, value)
+            if not action:
+                continue
+            hand.act(*action)
+        except ValueError as error:
+            notice = str(error)
+            continue
+        return True
+
+
+class Game:
+    def __init__(self, args, rng):
+        self.players = [Player(name, args.stack) for name in NAMES[:args.bots + 1]]
+        self.rng = rng
+        self.interval = args.level
+        self.wins = self.number = 0
+        self.hand = None
+
+    @property
+    def over(self):
+        return not self.players[0].stack or not any(p.stack for p in self.players[1:])
+
+    def deal(self):
+        seats = positions(self.players, self.hand)
+        level = self.number // self.interval if self.interval else 0
+        blind = 10 * 2 ** min(level, 20)
+        self.number += 1
+        self.hand = Hand(self.players, seats, blind, self.rng)
+
+    def bot_turn(self):
+        hand = self.hand
+        i = hand.actor
+        moves = hand.moves()
+        move = bots.choose(
+            hole=hand.players[i].hole, board=hand.board, opponents=len(hand.live) - 1,
+            pot=hand.pot, call=moves.call, current=hand.current, minimum=moves.minimum,
+            maximum=moves.maximum, blind=hand.blind, style=i, rng=self.rng,
+        )
+        hand.act(*move)
+
+    def play(self, term):
+        self.deal()
+        hand = self.hand
+        while not hand.done:
+            if hand.actor == 0:
+                if not player_turn(term, self):
+                    return False
+                continue
+            if term.animate and term.detail != "low" and not self.players[0].folded:
+                term.table(self)
+                time.sleep(0.16 if term.detail == "medium" else 0.32)
+                if term.detail == "high" and hand.actor is None and len(hand.live) > 1 and len(hand.board) < 5:
+                    term.table(self, dealing=True)
+                    time.sleep(0.20)
+            if hand.actor is None:
+                hand.advance()
+            else:
+                self.bot_turn()
+        self.wins += bool(hand.payouts[0])
+        return player_turn(term, self)
+
+
+def ask(term, title, lines, prompt):
+    if term.live:
+        body = "\n".join([title, "", *lines, "", "Blank cancels."])
+        term.draw(body)
+    return term.line(prompt, lower=False)
+
+
+def send_chat(term, game, value):
+    text = value.strip() if value else ask(
+        term, "LAN CHAT",
+        ["Type a message for everyone at this table.", "1-80 plain characters."],
+        "Chat message: ")
+    if not text:
+        return
+    if not valid_chat(text):
+        game.notice = "Chat can use 1-80 plain characters."
+        return
+    game.send("chat", text=text)
+
+
+def lan_table(term, game):
+    while game.seq is None:
+        game.receive()
+    game.draw(term)
+    while True:
+        raw, _, value = game.key(term).partition(" ")
+        key = raw.lower()
+        game.notice = ""
+        if action_for(key) == "quit" or key == "quit":
+            return
+        if action_for(key) == "chat" or key == "chat":
+            send_chat(term, game, value)
+            game.draw(term)
+            continue
+        h = game.hand
+        if h is None:
+            if key == "escape":
+                return
+            if not game.seat and key in ("", "start"):
+                game.send("start")
+                continue
+            game.notice = "Waiting for the host." if game.seat else "Press Enter to start."
+        else:
+            handled = shortcut(term, game, key)
+            if handled is False:
+                return
+            if not handled:
+                if h.done and h.host and key in ("", "n", "next"):
+                    game.send("lobby" if h.over else "next")
+                    continue
+                if h.actor != 0:
+                    game.notice = "Waiting for the host." if h.done else "Wait for your turn."
+                else:
+                    try:
+                        action = action_input(term, h, key, value)
+                        if action:
+                            game.send("act", move=action[0], total=action[1])
+                            continue
+                    except ValueError as exc:
+                        game.notice = str(exc)
+        game.draw(term)
+
+
+def multiplayer(term, args, mode):
+    name = args.name
+    table = args.table
+    invite = args.join
+    if mode == "host" and not table and term.live:
+        table = ask(
+            term, "HOST A LAN TABLE",
+            ["Step 1 of 2: table name.",
+             "This is the LAN table name. It is not your player name.",
+             "1-16 letters, digits, spaces, _ or -."],
+            "Table name: ")
+        if not table:
+            return
+    if not name and term.live:
+        step = "Step 2 of 2: your player name." if mode == "host" else "Your player name."
+        name = ask(
+            term, "PLAYER NAME",
+            [step, "This is the name other players see at the table.",
+             "It is not the LAN table name.",
+             "1-10 letters, digits, _ or -."],
+            "Player name: ")
+        if not name:
+            return
+    if name and not valid_name(name):
+        raise ValueError("Use 1-10 letters, digits, _ or - for your player name.")
+    if table and not valid_table(table):
+        raise ValueError("Use 1-16 letters, digits, spaces, _ or - for the table name.")
+    with ExitStack() as stack:
+        if mode == "host":
+            room = Room(name or "Host", stack=args.stack, level=args.level, table=table or "River Club")
+            dealer = stack.enter_context(Dealer(room, args.bind, args.port))
+            sock, invite = dealer.client, dealer.invite
+        else:
+            if not invite:
+                invite = ask(
+                    term, "JOIN A LAN TABLE",
+                    ["Paste the invite from the host.", "Example: 192.168.1.20:47321/123456"],
+                    "Host invite: ")
+                if not invite:
+                    return
+            sock = stack.enter_context(connect(invite, name or f"Guest{secrets.randbelow(10000)}"))
+        lan_table(term, Session(sock, invite))
+
+
+def play(term, args, game):
+    direct = "host" if args.host else "join" if args.join else None
+    if direct:
+        try:
+            multiplayer(term, args, direct)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"LAN: {exc}") from None
+        return False
+    if term.live and not args.quick:
+        while True:
+            choice = open_menu(term, game)
+            if not choice:
+                return False
+            if choice is True:
+                break
+            try:
+                multiplayer(term, args, choice)
+            except (OSError, ValueError) as exc:
+                term.draw(f"RIVER CLUB  /  LAN\n\n{exc}")
+                term.key("[Enter] Back to menu ")
+    return True
+
+
+def main():
+    if sys.version_info < (3, 10):
+        raise SystemExit("River Club needs Python 3.10 or newer.")
+    maybe_update()
+    parser = argparse.ArgumentParser(description="River Club | Solo and LAN no-limit Texas Hold'em")
+    parser.add_argument("--version", action="version", version=f"River Club {APP_VERSION}")
+    parser.add_argument("--no-update", action="store_true", help="skip the launch update check")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--host", action="store_true", help="open a LAN lobby")
+    mode.add_argument("--join", metavar="IP:PORT/CODE", help="join a LAN lobby by invite")
+    parser.add_argument("--name", help="player name (1-10 letters, digits, _ or -)")
+    parser.add_argument("--table", help="LAN table name, separate from the host player name")
+    parser.add_argument("--bind", metavar="IP", help="host on this local IPv4 interface")
+    parser.add_argument("--port", type=int, default=PORT, help=f"host TCP port (default {PORT}, 0 = automatic)")
+    parser.add_argument("--bots", type=int, choices=range(1, 6), default=5, help="opponents (default 5)")
+    parser.add_argument("--stack", type=int, default=1000, help="starting chips per seat (default 1000)")
+    parser.add_argument("--level", type=int, default=8, help="hands between blind doublings (0 = fixed)")
+    parser.add_argument("--seed", type=int, help="repeat a solo game with the same moves")
+    parser.add_argument("--fast", action="store_true", help="skip pauses between actions")
+    parser.add_argument("--quick", action="store_true", help="skip the opening menu")
+    parser.add_argument("--graphics", choices=LEVELS, help="override saved graphics for this session")
+    parser.add_argument("--plain", action="store_true", help="ASCII, line commands, no screen clearing")
+    parser.add_argument("--color", action=argparse.BooleanOptionalAction,
+                        help="enable or disable the true-color table (default: automatic)")
+    args = parser.parse_args()
+    if not 10 <= args.stack <= 1_000_000 or not 0 <= args.level < 2**31:
+        parser.error("--stack must be 10..1000000 and --level must be 0..2147483647")
+    if not 0 <= args.port <= 65535:
+        parser.error("--port must be 0..65535")
+    rng = random.Random(args.seed)
+    game = Game(args, rng)
+    try:
+        with Terminal(args) as term:
+            if not play(term, args, game):
+                return
+            while game.play(term):
+                if game.over:
+                    game = Game(args, rng)
+    except (EOFError, KeyboardInterrupt):
+        pass
+    if game.hand is None:
+        return
+    completed = game.number - int(game.hand is not None and not game.hand.done)
+    print(f"\nRiver Club | Hands completed: {completed} | Pots won: {game.wins}")
