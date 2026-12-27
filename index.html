@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Club - No-limit Texas Hold'em in your terminal</title>
+<meta name="description" content="Play no-limit Texas Hold'em in a terminal, solo against computer players or with friends on your local network. No real money, no accounts.">
+<meta name="theme-color" content="#09121E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="River Club">
+<meta property="og:description" content="No-limit Texas Hold'em in your terminal. Solo or on your local network. No real money, no accounts.">
+<meta property="og:url" content="https://joshnguyensoftware.github.io/river-club/">
+<meta property="og:image" content="https://joshnguyensoftware.github.io/river-club/preview.png">
+<link rel="canonical" href="https://joshnguyensoftware.github.io/river-club/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2309121E'/%3E%3Ctext x='50' y='76' font-size='76' text-anchor='middle' fill='%23FFD080'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/jersey-10-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "Jersey 10"; font-weight: 400; font-display: swap; src: url("fonts/jersey-10-400-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-display: swap; src: url("fonts/atkinson-hyperlegible-400-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-display: swap; src: url("fonts/atkinson-hyperlegible-700-latin.woff2") format("woff2"); }
+
+  :root {
+    color-scheme: dark;
+    --navy: #09121E;
+    --panel: #132434;
+    --felt: #0D6255;
+    --paper: #FFFCF1;
+    --paper-edge: #F3ECD9;
+    --ink: #132743;
+    --ruby: #BE1841;
+    --gold: #FFD080;
+    --mint: #60F2C1;
+    --text: #EFF7FF;
+    --pixel: "Jersey 10", ui-monospace, monospace;
+    --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-color: var(--felt) var(--navy); }
+  body { margin: 0; background: var(--navy); color: var(--text); font: 1.125rem/1.55 var(--body); }
+  ::selection { background: var(--gold); color: var(--navy); }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+  .manual { display: grid; grid-template-columns: minmax(0, 1fr) 3.25rem; grid-template-areas: "book tabs"; max-width: 86rem; margin: 0 auto; padding: 1.75rem 1.25rem 0; }
+  main { grid-area: book; min-width: 0; }
+
+  .tabs { grid-area: tabs; }
+  .tabs ul { position: sticky; top: 1.75rem; display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+  .tabs a {
+    display: flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 7rem; max-height: calc((100vh - 8rem) / 6);
+    writing-mode: vertical-rl;
+    background: var(--tab); color: var(--navy);
+    border-radius: 0 10px 10px 0;
+    font: 1.6rem/1 var(--pixel); white-space: nowrap; text-decoration: none;
+    transition: width .18s cubic-bezier(.16, 1, .3, 1), margin .18s cubic-bezier(.16, 1, .3, 1);
+  }
+  .tabs a:hover { width: 2.75rem; }
+  .tabs a[aria-current] { position: relative; width: 4rem; margin-left: -.75rem; background: var(--paper); color: var(--ink); border: .5rem solid var(--tab); border-left: 0; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+
+  .spread { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 1.75rem; border-radius: 14px; overflow: hidden; scroll-margin-top: 1.75rem; }
+  #start { min-height: min(52.75rem, calc(100vh - 3.5rem)); }
+  .page { container-type: inline-size; position: relative; display: flex; flex-direction: column; min-width: 0; padding: 2.25rem 3.25rem 3.25rem; background: var(--paper); color: var(--ink); scroll-margin-top: 1.75rem; }
+  .page :focus-visible { outline-color: var(--ruby); }
+  .page:first-child { box-shadow: inset -34px 0 40px -30px rgba(0, 0, 0, .35); }
+  .page:last-child { box-shadow: inset 34px 0 40px -30px rgba(0, 0, 0, .3); }
+  .page.felt { background: var(--felt); color: var(--text); }
+  .page.night { background: var(--panel); color: var(--text); }
+  .page.felt :focus-visible, .page.night :focus-visible { outline-color: var(--gold); }
+  .page.felt:first-child { box-shadow: inset -34px 0 40px -24px rgba(0, 0, 0, .6); }
+  .folio { position: absolute; bottom: 1rem; left: 3.25rem; font: 1.6rem/1 var(--pixel); }
+  .page:nth-child(2) .folio { left: auto; right: 3.25rem; }
+
+  h1, h2, h3 { font-weight: 400; text-wrap: balance; }
+  h1 { margin: 0; color: var(--gold); font: 400 clamp(3.5rem, 26cqi, 9.5rem)/.95 var(--pixel); white-space: nowrap; }
+  h2 { margin: 0 0 .75rem; color: var(--ruby); font: 400 clamp(3rem, 13cqi, 4.5rem)/.95 var(--pixel); }
+  .felt h2, .night h2 { color: var(--gold); }
+  h3 { margin: 1.5rem 0 .25rem; font: 400 2.25rem/1 var(--pixel); }
+  p { margin: 0 0 1rem; text-wrap: pretty; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+  li { margin-bottom: .5rem; }
+  .small { font-size: 1rem; }
+
+  .tagline { max-width: 32rem; margin: 1.25rem 0 .5rem; font-size: 1.4rem; line-height: 1.45; }
+  .facts { margin: 0; color: #9FF8D9; font-weight: 700; }
+  .cast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem .5rem; margin: auto 0; padding: 2rem 0 0; list-style: none; text-align: center; }
+  .cast li { margin: 0; color: var(--seat); font: 2.25rem/1 var(--pixel); animation: sit .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .cast svg { display: block; width: min(7rem, 100%); height: auto; margin: 0 auto .4rem; }
+  .cast li:nth-child(2) { animation-delay: .06s; }
+  .cast li:nth-child(3) { animation-delay: .12s; }
+  .cast li:nth-child(4) { animation-delay: .18s; }
+  .cast li:nth-child(5) { animation-delay: .24s; }
+  .cast li:nth-child(6) { animation-delay: .3s; }
+  @keyframes sit { from { transform: translateY(-1.5rem); } }
+
+  .steps { margin: .5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps > li { position: relative; margin: 0 0 1rem; padding-left: 3rem; counter-increment: step; }
+  .steps > li::before { content: counter(step); position: absolute; top: -.35rem; left: 0; color: var(--ruby); font: 3.25rem/1 var(--pixel); }
+  .steps p { margin-bottom: .5rem; }
+  .steps > li.copied::before { content: ""; top: 0; width: 2.25rem; height: 2.25rem; border: 3px solid var(--ruby); border-radius: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BE1841' stroke-width='4'%3E%3Cpath d='M4 12.5 10 18 20 6'/%3E%3C/svg%3E") center / 75% no-repeat; }
+  .steps b { display: block; }
+
+  code, kbd, pre { font-family: var(--mono); }
+  code { font-size: .92em; overflow-wrap: anywhere; }
+  pre { margin: 0 0 .75rem; padding: .85rem 1rem; background: var(--ink); color: var(--paper); border-radius: 8px; font-size: 1rem; font-weight: 700; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { font-size: 1em; }
+  .url { display: inline-block; max-width: 100%; }
+  .whole { white-space: nowrap; }
+  .steps pre:has(#install-command), .steps pre:has(#windows-command) { font-size: clamp(.75rem, 3.7cqi, 1rem); }
+  .felt pre, .night pre { background: var(--navy); }
+
+  .quick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .75rem; }
+  .quick h2 { margin: 0; }
+  .os { display: flex; gap: 3px; padding: 3px; border: 3px solid var(--ink); border-radius: 8px; }
+  .os[hidden] { display: none; }
+  .os button { min-height: 2.5rem; padding: 0 .5rem; border: 0; border-radius: 3px; background: var(--paper); color: var(--ink); font: 400 1.5rem/1 var(--pixel); cursor: pointer; }
+  .os button:hover { background: var(--paper-edge); }
+  .os button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .os button:focus-visible { outline-offset: -3px; outline-color: var(--ruby); }
+  .installer { display: flex; flex: 1; flex-direction: column; }
+  .installer[hidden] { display: none; }
+  .installer h3 { margin: 0 0 1rem; }
+  .quick:has(.os:not([hidden])) ~ .installer h3 { display: none; }
+
+  .copy, .primary {
+    display: flex; align-items: center; justify-content: center; gap: .6rem;
+    width: 100%; min-height: 3.75rem; margin: 0 0 .25rem; padding: .25rem 1rem;
+    background: var(--mint); color: var(--navy);
+    border: 3px solid var(--mint); border-bottom: 7px solid #1D9B7C; border-radius: 8px;
+    font: 400 2.1rem/1 var(--pixel); text-align: center; text-decoration: none; cursor: pointer;
+  }
+  .primary { margin-bottom: .75rem; }
+  .copy.second { min-height: 3rem; background: var(--paper); color: var(--ink); border-color: var(--ink); font-size: 1.6rem; }
+  .copy:hover, .primary:hover { filter: brightness(1.08); }
+  .copy:active, .primary:active { border-bottom-width: 3px; transform: translateY(4px); }
+  .copy[hidden], .copy svg { display: none; }
+  .copy.done { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-bottom-width: 7px; animation: stamp .28s cubic-bezier(.16, 1, .3, 1); }
+  .copy.done svg { display: block; }
+  @keyframes stamp { from { transform: scale(1.06); } }
+
+  .need { margin: 0 0 1rem; padding: .7rem 1rem; border: 3px solid var(--ink); border-radius: 10px; font-size: 1rem; }
+  .byhand { margin: auto 0 0; padding-top: .75rem; border-top: 3px solid var(--ink); font-size: 1rem; }
+
+  .download { display: block; margin: 0 0 1.5rem; padding: .7rem 1rem; background: var(--ink); color: var(--gold); border-radius: 8px; font: 2rem/1.1 var(--pixel); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+  .download:hover { background: var(--navy); text-decoration: underline; }
+  .requirements li { margin-bottom: 1rem; }
+
+  .shot { justify-content: center; }
+  figure { margin: 0; }
+  .hand { display: flex; justify-content: center; margin-bottom: 1.5rem; }
+  .hand svg { width: 6.5rem; height: auto; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .35)); }
+  .hand svg:first-child { transform: rotate(-6deg); }
+  .hand svg:last-child { transform: rotate(6deg); }
+  figure a { display: block; border-radius: 10px; }
+  figure img { display: block; width: 100%; height: auto; border: 4px solid var(--navy); border-radius: 10px; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+
+  kbd { display: inline-block; min-width: 1.8em; padding: 0 .4em; background: var(--ink); color: var(--gold); border-radius: 5px; font-size: .9em; font-weight: 700; line-height: 1.6; text-align: center; }
+  .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; margin: .5rem 0 1.5rem; padding: 0; list-style: none; }
+  .keys li { display: flex; align-items: center; gap: .75rem; margin: 0; }
+  .keys kbd { width: 3.25rem; height: 3.25rem; flex: none; display: grid; place-items: center; background: var(--paper); color: var(--navy); border-radius: 8px; font: 2rem/1 var(--pixel); }
+  .night p kbd { background: var(--paper); color: var(--navy); }
+  .keys .fold { background: #33495F; color: var(--text); border: 2px solid #9CB2C4; }
+  .keys .call { background: var(--mint); }
+  .keys .raise { background: var(--gold); }
+  .keys .allin { background: #FF8990; }
+
+  footer { padding: 1rem 1.25rem 2.5rem; color: #9CB2C4; font-size: 1rem; text-align: center; }
+  footer p { margin: 0; }
+
+  @container (max-width: 30rem) {
+    .steps > li > pre, .steps > li > .copy, .steps > li > .primary { margin-left: -3rem; width: calc(100% + 3rem); }
+    .steps p:has(+ pre) { margin-bottom: .9rem; }
+  }
+
+  @media (max-width: 62rem) {
+    .manual { display: block; padding: 0 .75rem; }
+    .tabs { position: sticky; top: 0; z-index: 2; margin: 0 -.75rem .75rem; padding: .5rem .75rem; background: var(--navy); }
+    .tabs ul { position: static; flex-direction: row; gap: .25rem; margin: 0; overflow-x: auto; padding: 3px; }
+    .tabs li { flex: 1 0 auto; margin: 0; }
+    .tabs a, .tabs a:hover, .tabs a[aria-current] { width: 100%; margin: 0; height: 2.75rem; max-height: none; padding: 0 .3rem; writing-mode: horizontal-tb; border-radius: 8px; font-size: 1.2rem; box-shadow: none; }
+    .tabs a[aria-current] { border: 3px solid var(--tab); box-shadow: none; }
+    .spread { grid-template-columns: minmax(0, 1fr); row-gap: .5rem; margin-bottom: .5rem; border-radius: 0; scroll-margin-top: 4.5rem; }
+    #start { min-height: 0; }
+    .quick { margin-bottom: .25rem; }
+    .quick + .installer > .steps { margin-top: .25rem; }
+    .os button { min-height: 2.25rem; }
+    .page { padding: 1.75rem 1.25rem 3.5rem; border-radius: 12px; scroll-margin-top: 4.5rem; }
+    .page:first-child, .page:last-child, .page.felt:first-child { box-shadow: none; }
+    .folio, .page:nth-child(2) .folio { left: auto; right: 1.25rem; }
+    .cover { padding-top: 1.5rem; padding-bottom: 1.25rem; }
+    .cover .folio { display: none; }
+    .tagline { margin-top: .75rem; font-size: 1.15rem; }
+    .cast { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; margin: 0; padding-top: 1.25rem; }
+    .cast li { font-size: 1.4rem; color: color-mix(in srgb, var(--seat) 60%, #fff); }
+  }
+  @media (max-width: 22.5rem) {
+    .cast li { font-size: 1.2rem; }
+    .spread, .page { scroll-margin-top: 7rem; }
+    .tabs ul { flex-wrap: wrap; }
+    .tabs li { flex-basis: 30%; }
+    .tabs a, .tabs a:hover, .tabs a[aria-current] { height: 2.25rem; }
+  }
+  @media (min-width: 62.01rem) and (max-height: 52rem) {
+    .cover { padding-top: 1.5rem; padding-bottom: 1.25rem; }
+    .tagline { margin-top: .5rem; font-size: 1.15rem; line-height: 1.4; }
+    .cast { gap: .5rem; padding-top: .75rem; }
+    .cast li { font-size: 1.5rem; }
+    .cast svg { width: min(4.75rem, 100%, 10vh); margin-bottom: .2rem; }
+  }
+  @media (min-width: 62.01rem) and (max-height: 46rem) {
+    .cast { margin: 0; padding-top: 1.5rem; }
+  }
+  @media (max-width: 26rem) {
+    .keys { grid-template-columns: minmax(0, 1fr); }
+    pre { font-size: .9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="manual">
+  <nav class="tabs" aria-label="Manual sections">
+    <ul>
+      <li><a href="#start" style="--tab:#FFC45D">Start</a></li>
+      <li><a href="#by-hand" style="--tab:#C2A0FF">By hand</a></li>
+      <li><a href="#requirements" style="--tab:#56E6FF">You need</a></li>
+      <li><a href="#play" style="--tab:#FF8AC1">Play</a></li>
+      <li><a href="#keys" style="--tab:#B8F76A">Keys</a></li>
+      <li><a href="#updates" style="--tab:#FF8990">Updates</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <div class="spread" id="start">
+      <header class="page felt cover">
+        <h1>RIVER CLUB</h1>
+        <p class="tagline">No-limit Texas Hold'em that runs in your terminal. Play solo against the computer, or with friends on your local network.</p>
+        <p class="facts">No real money. No accounts.</p>
+        <ul class="cast" aria-label="The players at the table">
+          <li style="--seat:#59F5BE"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2AD59D" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM7 2h1v1h-1z"/><path fill="#394560" d="M2 0h2v1h-2zM1 1h1v1h-1zM1 7h1v1h-1zM6 7h1v1h-1z"/><path fill="#182239" d="M4 0h2v1h-2zM2 1h5v1h-5zM1 2h2v1h-2zM6 2h1v1h-1zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#FFC08C" d="M3 2h3v1h-3zM2 4h4v1h-4zM2 5h1v1h-1z"/><path fill="#C47659" d="M0 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1z"/><path fill="#151428" d="M1 3h1v1h-1zM3 3h2v1h-2zM6 3h1v1h-1z"/><path fill="#59F5BE" d="M2 3h1v1h-1zM5 3h1v1h-1zM3 7h2v1h-2z"/><path fill="#139977" d="M0 4h1v1h-1zM7 4h1v1h-1zM0 5h2v1h-2zM6 5h2v1h-2zM0 6h1v1h-1zM7 6h1v1h-1z"/><path fill="#893F44" d="M3 5h2v1h-2z"/><path fill="#FFF8ED" d="M3 6h2v1h-2z"/></svg>You</li>
+          <li style="--seat:#C2A0FF"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#A178FD" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM0 4h1v1h-1z"/><path fill="#8D50DF" d="M2 0h2v1h-2zM1 1h1v1h-1zM5 1h1v1h-1zM2 2h3v1h-3zM1 3h1v1h-1zM1 7h1v1h-1zM6 7h1v1h-1z"/><path fill="#39205E" d="M4 0h2v1h-2zM6 1h1v1h-1zM5 2h2v1h-2zM2 3h2v1h-2zM7 3h1v1h-1zM1 4h1v1h-1zM7 4h1v1h-1zM1 6h1v1h-1zM6 6h2v1h-2zM0 7h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#C2A0FF" d="M2 1h3v1h-3zM1 2h1v1h-1z"/><path fill="#CD7755" d="M4 3h3v1h-3zM2 4h1v1h-1zM4 4h2v1h-2zM2 5h4v1h-4z"/><path fill="#151428" d="M3 4h1v1h-1zM6 4h1v1h-1z"/><path fill="#7849D9" d="M0 5h1v1h-1zM0 6h1v1h-1z"/><path fill="#FFDB61" d="M1 5h1v1h-1zM7 5h1v1h-1z"/><path fill="#904239" d="M6 5h1v1h-1zM2 6h2v1h-2zM3 7h2v1h-2z"/><path fill="#FF9F9F" d="M4 6h2v1h-2z"/></svg>Nova</li>
+          <li style="--seat:#FFC45D"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFB634" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM7 1h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM7 4h1v1h-1z"/><path fill="#724139" d="M2 0h3v1h-3zM2 7h1v1h-1zM5 7h1v1h-1z"/><path fill="#392235" d="M5 0h1v1h-1zM1 1h1v1h-1zM6 1h1v1h-1zM0 2h8v1h-8zM3 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z"/><path fill="#FFC45D" d="M2 1h4v1h-4zM3 7h2v1h-2z"/><path fill="#C5A895" d="M1 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM1 6h1v1h-1zM6 6h1v1h-1z"/><path fill="#EFA56E" d="M2 3h4v1h-4zM3 4h2v1h-2zM1 5h1v1h-1z"/><path fill="#BB654B" d="M6 3h1v1h-1zM6 5h1v1h-1z"/><path fill="#151428" d="M2 4h1v1h-1zM5 4h1v1h-1z"/><path fill="#DC7921" d="M0 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM7 6h1v1h-1z"/><path fill="#FFF8ED" d="M2 5h4v1h-4zM2 6h1v1h-1zM5 6h1v1h-1z"/></svg>Otis</li>
+          <li style="--seat:#FF8AC1"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#993464" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM2 1h4v1h-4zM7 1h1v1h-1z"/><path fill="#FE73AB" d="M2 0h4v1h-4zM0 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM7 4h1v1h-1z"/><path fill="#471D43" d="M1 1h1v1h-1zM6 1h1v1h-1zM2 2h4v1h-4zM1 3h2v1h-2zM5 3h2v1h-2zM1 7h2v1h-2zM5 7h2v1h-2z"/><path fill="#FF8AC1" d="M1 2h1v1h-1zM6 2h1v1h-1zM1 5h1v1h-1zM6 5h1v1h-1z"/><path fill="#FFDBB6" d="M3 3h2v1h-2zM1 4h1v1h-1zM3 4h2v1h-2zM6 4h1v1h-1zM3 5h2v1h-2zM2 6h1v1h-1z"/><path fill="#151428" d="M2 4h1v1h-1zM5 4h1v1h-1z"/><path fill="#DC427D" d="M0 5h1v1h-1zM7 5h1v1h-1zM0 6h2v1h-2zM6 6h2v1h-2zM0 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#EE9989" d="M2 5h1v1h-1zM5 5h1v1h-1zM5 6h1v1h-1zM3 7h2v1h-2z"/><path fill="#C32D5A" d="M3 6h2v1h-2z"/></svg>Juno</li>
+          <li style="--seat:#56E6FF"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#27CBE7" d="M0 0h2v1h-2zM7 0h1v1h-1zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM7 2h1v1h-1z"/><path fill="#24243A" d="M2 0h1v1h-1zM1 1h1v1h-1zM1 2h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM1 5h2v1h-2zM5 5h2v1h-2zM2 6h4v1h-4zM1 7h1v1h-1zM6 7h1v1h-1z"/><path fill="#FFF8ED" d="M3 0h4v1h-4zM2 1h3v1h-3z"/><path fill="#A4B6CF" d="M5 1h2v1h-2zM2 2h1v1h-1zM6 2h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1z"/><path fill="#B96944" d="M3 2h3v1h-3zM1 3h1v1h-1zM3 3h2v1h-2zM6 3h1v1h-1zM3 4h3v1h-3z"/><path fill="#151428" d="M2 3h1v1h-1zM5 3h1v1h-1z"/><path fill="#56E6FF" d="M0 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM7 5h1v1h-1zM3 7h2v1h-2z"/><path fill="#8B4435" d="M2 4h1v1h-1zM3 5h2v1h-2z"/><path fill="#138EBB" d="M0 6h2v1h-2zM6 6h2v1h-2zM0 7h1v1h-1zM7 7h1v1h-1z"/></svg>Ash</li>
+          <li style="--seat:#B8F76A"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#A6E64F" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM7 4h1v1h-1z"/><path fill="#146353" d="M2 0h4v1h-4zM1 1h2v1h-2zM5 1h2v1h-2zM1 2h7v1h-7zM1 7h2v1h-2zM5 7h2v1h-2z"/><path fill="#B8F76A" d="M3 1h2v1h-2z"/><path fill="#F26929" d="M1 3h2v1h-2zM6 3h1v1h-1zM1 5h1v1h-1z"/><path fill="#FFCB99" d="M3 3h3v1h-3zM2 4h1v1h-1zM4 4h2v1h-2zM3 5h3v1h-3zM2 6h1v1h-1z"/><path fill="#A43623" d="M1 4h1v1h-1z"/><path fill="#151428" d="M3 4h1v1h-1zM6 4h1v1h-1z"/><path fill="#69B036" d="M0 5h1v1h-1zM7 5h1v1h-1zM0 6h2v1h-2zM6 6h2v1h-2zM0 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#E98760" d="M2 5h1v1h-1zM6 5h1v1h-1zM5 6h1v1h-1zM3 7h2v1h-2z"/><path fill="#FFF8ED" d="M3 6h2v1h-2z"/></svg>Pip</li>
+        </ul>
+      </header>
+
+      <section class="page" aria-labelledby="install-title">
+        <div class="quick">
+          <h2 id="install-title">Quick start</h2>
+          <div class="os" role="group" aria-label="Your computer" hidden>
+            <button type="button" data-os="windows" aria-pressed="false">Windows</button>
+            <button type="button" data-os="unix" aria-pressed="false">Linux or macOS</button>
+          </div>
+        </div>
+
+        <div class="installer" id="windows">
+          <h3>Windows</h3>
+          <ol class="steps">
+            <li>
+              <p><b>Download the installer and open it.</b></p>
+              <a class="primary" href="River-Club-Setup.cmd" download>Download for Windows</a>
+              <p class="small">It sets everything up, including its own copy of Python, and adds River Club to your Start menu and desktop. The file is not code-signed, so your browser or Windows may warn about it. Choose <strong>Keep</strong>, then <strong>More info</strong> and <strong>Run anyway</strong> (or <strong>Run</strong>).</p>
+              <p>Or open PowerShell, paste this line and press Enter:</p>
+              <pre><code id="windows-command">irm <span class="url">https://joshnguyensoftware.github.io/river-club<wbr><span class="whole">/get.ps1 | iex</span></span></code></pre>
+              <button type="button" class="copy second" id="copy-windows" data-copy="windows-command" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M4 12.5 10 18 20 6"/></svg><span aria-live="polite">Copy the line</span></button>
+            </li>
+            <li>
+              <p><b>Then start the game:</b></p>
+              <p>Open River Club from the Start menu or the desktop.</p>
+            </li>
+            <li>
+              <p><b>Joining a friend?</b> In the game, press <kbd>J</kbd> on the Play tab, pick a player name and paste the host's invite. You both need to be on the same local network.</p>
+            </li>
+          </ol>
+          <p class="need"><strong>Check first:</strong> Windows 10 or 11 (64-bit), and a window at least 76&times;21. Maximize it for the best table. <a href="#requirements">Requirements</a></p>
+        </div>
+
+        <div class="installer" id="unix">
+          <h3>Linux or macOS</h3>
+          <ol class="steps">
+            <li>
+              <p><b>Open a terminal, paste this line and press Enter.</b></p>
+              <pre><code id="install-command">curl -fsSL <span class="url">https://joshnguyensoftware.github.io/river-club<wbr><span class="whole">/get.sh | sh</span></span></code></pre>
+              <button type="button" class="copy" id="copy" data-copy="install-command" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M4 12.5 10 18 20 6"/></svg><span aria-live="polite">Copy the line</span></button>
+            </li>
+            <li>
+              <p><b>Then start the game:</b></p>
+              <pre><code>river-club</code></pre>
+              <p class="small">If the shell cannot find it, run <code>~/.local/bin/river-club</code> instead. On Linux, the installer also adds River Club to your app launcher.</p>
+            </li>
+            <li>
+              <p><b>Joining a friend?</b> In the game, press <kbd>J</kbd> on the Play tab, pick a player name and paste the host's invite. You both need to be on the same local network.</p>
+            </li>
+          </ol>
+          <p class="need"><strong>Check first:</strong> Python 3.10 or newer, and a UTF-8 terminal at least 76&times;21. <a href="#requirements">Requirements</a></p>
+          <p class="byhand">Prefer to do it by hand? <a href="#by-hand">Download the archive</a>.</p>
+        </div>
+        <span class="folio" aria-hidden="true">1</span>
+      </section>
+    </div>
+
+    <div class="spread">
+      <section class="page" id="by-hand" aria-labelledby="manual-title">
+        <h2 id="manual-title">Manual download</h2>
+        <p>For Linux and macOS. Prefer to do it by hand? Download the archive:</p>
+        <a class="download" href="river-club.tar.gz" download>Download <span class="whole">river-club.tar.gz</span></a>
+        <p>Then, in the folder where you saved it, run:</p>
+        <pre><code>tar -xzf river-club.tar.gz &amp;&amp; cd river-club &amp;&amp; ./install.sh</code></pre>
+        <span class="folio" aria-hidden="true">2</span>
+      </section>
+
+      <section class="page" id="requirements" aria-labelledby="requirements-title">
+        <h2 id="requirements-title">Requirements</h2>
+        <ul class="requirements">
+          <li><strong>Windows 10 or 11</strong> (64-bit). Nothing else to install.</li>
+          <li><strong>Linux or macOS</strong> with <strong>Python 3.10 or newer</strong>. On a Mac, the Python that comes with Apple's developer tools can be older, so you may need to install one from <a href="https://www.python.org/downloads/">python.org</a>.</li>
+          <li><strong>A window at least 76&times;21</strong> (76 columns wide, 21 rows tall). Maximize it for the best table.</li>
+        </ul>
+        <span class="folio" aria-hidden="true">3</span>
+      </section>
+    </div>
+
+    <div class="spread" id="play">
+      <div class="page felt shot">
+        <div class="hand" aria-hidden="true"><svg viewBox="0 0 13 18" shape-rendering="crispEdges" text-anchor="middle" font-family="monospace" font-size="1.65" font-weight="700"><path fill="#FFFCF1" d="M0.5 0h.5v1h-.5zM0 1h.5v1h-.5zM0.5 1h.5v1h-.5zM1 0h1v2h-1zM2 0h1v2h-1zM3 0h1v2h-1zM4 0h1v2h-1zM5 0h1v2h-1zM6 0h1v2h-1zM7 0h1v2h-1zM8 0h1v2h-1zM9 0h1v2h-1zM10 0h1v2h-1zM11 0h1v2h-1zM12 0h.5v1h-.5zM12 1h.5v1h-.5zM12.5 1h.5v1h-.5zM0 2h1v2h-1zM1 2h1v2h-1zM2 2h1v2h-1zM3 2h1v2h-1zM4 2h1v2h-1zM5 2h1v2h-1zM6 2h1v2h-1zM7 2h1v2h-1zM8 2h1v2h-1zM9 2h1v2h-1zM10 2h1v2h-1zM11 2h1v2h-1zM12 2h1v2h-1zM0 4h1v2h-1zM1 4h1v2h-1zM2 4h1v2h-1zM3 4h1v2h-1zM4 4h1v2h-1zM5 4h1v2h-1zM6 4h1v2h-1zM7 4h1v2h-1zM8 4h1v2h-1zM9 4h1v2h-1zM10 4h1v2h-1zM11 4h1v2h-1zM12 4h1v2h-1zM0 6h1v2h-1zM1 6h1v2h-1zM2 6h1v2h-1zM3 6h1v2h-1zM4 6h1v2h-1zM5 6h1v2h-1zM6 6h1v2h-1zM7 6h1v2h-1zM8 6h1v2h-1zM9 6h1v2h-1zM10 6h1v2h-1zM11 6h1v2h-1zM12 6h1v2h-1zM0 8h1v2h-1zM1 8h1v2h-1zM2 8h1v2h-1zM3 8h1v2h-1zM4 8h1v2h-1zM5 8h1v2h-1zM6 8h1v2h-1zM7 8h1v2h-1zM8 8h1v2h-1zM9 8h1v2h-1zM10 8h1v2h-1zM11 8h1v2h-1zM12 8h1v2h-1zM0 10h1v2h-1zM1 10h1v2h-1zM2 10h1v2h-1zM3 10h1v2h-1zM4 10h1v2h-1zM5 10h1v2h-1zM6 10h1v2h-1zM7 10h1v2h-1zM8 10h1v2h-1zM9 10h1v2h-1zM10 10h1v2h-1zM11 10h1v2h-1zM12 10h1v2h-1zM0 12h1v2h-1zM1 12h1v2h-1zM2 12h1v2h-1zM3 12h1v2h-1zM4 12h1v2h-1zM5 12h1v2h-1zM6 12h1v2h-1zM7 12h1v2h-1zM8 12h1v2h-1zM9 12h1v2h-1zM10 12h1v2h-1zM11 12h1v2h-1zM12 12h1v2h-1zM0 14h1v2h-1zM1 14h1v2h-1zM2 14h1v2h-1zM3 14h1v2h-1zM4 14h1v2h-1zM5 14h1v2h-1zM6 14h1v2h-1zM7 14h1v2h-1zM8 14h1v2h-1zM9 14h1v2h-1zM10 14h1v2h-1zM11 14h1v2h-1zM12 14h1v2h-1z"/><path fill="#132743" d="M2 5h.5v1h-.5zM2.5 5h.5v1h-.5zM3 5h.5v1h-.5zM3.5 5h.5v1h-.5zM4 5h.5v1h-.5zM4.5 5h.5v1h-.5zM1 6h.5v1h-.5zM1.5 6h.5v1h-.5zM1 7h.5v1h-.5zM1.5 7h.5v1h-.5zM5 6h.5v1h-.5zM5.5 6h.5v1h-.5zM5 7h.5v1h-.5zM5.5 7h.5v1h-.5zM8.5 6h.5v1h-.5zM8.5 7h.5v1h-.5zM9 6h.5v1h-.5zM9.5 6h.5v1h-.5zM9 7h.5v1h-.5zM9.5 7h.5v1h-.5zM10 6h.5v1h-.5zM10 7h.5v1h-.5zM1 8h.5v1h-.5zM1.5 8h.5v1h-.5zM1 9h.5v1h-.5zM1.5 9h.5v1h-.5zM2 8h.5v1h-.5zM2.5 8h.5v1h-.5zM3 8h.5v1h-.5zM3.5 8h.5v1h-.5zM4 8h.5v1h-.5zM4.5 8h.5v1h-.5zM5 8h.5v1h-.5zM5.5 8h.5v1h-.5zM5 9h.5v1h-.5zM5.5 9h.5v1h-.5zM7.5 8h.5v1h-.5zM7 9h.5v1h-.5zM7.5 9h.5v1h-.5zM8 8h.5v1h-.5zM8 9h.5v1h-.5zM8.5 9h.5v1h-.5zM9 8h.5v1h-.5zM9.5 8h.5v1h-.5zM9 9h.5v1h-.5zM9.5 9h.5v1h-.5zM10.5 8h.5v1h-.5zM10 9h.5v1h-.5zM10.5 9h.5v1h-.5zM11 8h.5v1h-.5zM11 9h.5v1h-.5zM11.5 9h.5v1h-.5zM1 10h.5v1h-.5zM1.5 10h.5v1h-.5zM1 11h.5v1h-.5zM1.5 11h.5v1h-.5zM5 10h.5v1h-.5zM5.5 10h.5v1h-.5zM5 11h.5v1h-.5zM5.5 11h.5v1h-.5zM7 10h.5v1h-.5zM7.5 10h.5v1h-.5zM8 10h.5v1h-.5zM9 10h.5v1h-.5zM9.5 10h.5v1h-.5zM9 11h.5v1h-.5zM9.5 11h.5v1h-.5zM10.5 10h.5v1h-.5zM11 10h.5v1h-.5zM11.5 10h.5v1h-.5z"/><path fill="#F3ECD9" d="M0 16h.5v1h-.5zM0.5 16h.5v1h-.5zM0.5 17h.5v1h-.5zM1 16h1v2h-1zM2 16h1v2h-1zM3 16h1v2h-1zM4 16h1v2h-1zM5 16h1v2h-1zM6 16h1v2h-1zM7 16h1v2h-1zM8 16h1v2h-1zM9 16h1v2h-1zM10 16h1v2h-1zM11 16h1v2h-1zM12 16h.5v1h-.5zM12.5 16h.5v1h-.5zM12 17h.5v1h-.5z"/><text x="1.5" y="3.55" fill="#132743">A</text><text x="2.5" y="3.55" fill="#132743">♣</text><text x="10.5" y="15.55" fill="#132743">♣</text><text x="11.5" y="15.55" fill="#132743">A</text></svg><svg viewBox="0 0 13 18" shape-rendering="crispEdges" text-anchor="middle" font-family="monospace" font-size="1.65" font-weight="700"><path fill="#FFFCF1" d="M0.5 0h.5v1h-.5zM0 1h.5v1h-.5zM0.5 1h.5v1h-.5zM1 0h1v2h-1zM2 0h1v2h-1zM3 0h1v2h-1zM4 0h1v2h-1zM5 0h1v2h-1zM6 0h1v2h-1zM7 0h1v2h-1zM8 0h1v2h-1zM9 0h1v2h-1zM10 0h1v2h-1zM11 0h1v2h-1zM12 0h.5v1h-.5zM12 1h.5v1h-.5zM12.5 1h.5v1h-.5zM0 2h1v2h-1zM1 2h1v2h-1zM2 2h1v2h-1zM3 2h1v2h-1zM4 2h1v2h-1zM5 2h1v2h-1zM6 2h1v2h-1zM7 2h1v2h-1zM8 2h1v2h-1zM9 2h1v2h-1zM10 2h1v2h-1zM11 2h1v2h-1zM12 2h1v2h-1zM0 4h1v2h-1zM1 4h1v2h-1zM2 4h1v2h-1zM3 4h1v2h-1zM4 4h1v2h-1zM5 4h1v2h-1zM6 4h1v2h-1zM7 4h1v2h-1zM8 4h1v2h-1zM9 4h1v2h-1zM10 4h1v2h-1zM11 4h1v2h-1zM12 4h1v2h-1zM0 6h1v2h-1zM1 6h1v2h-1zM2 6h1v2h-1zM3 6h1v2h-1zM4 6h1v2h-1zM5 6h1v2h-1zM6 6h1v2h-1zM7 6h1v2h-1zM8 6h1v2h-1zM9 6h1v2h-1zM10 6h1v2h-1zM11 6h1v2h-1zM12 6h1v2h-1zM0 8h1v2h-1zM1 8h1v2h-1zM2 8h1v2h-1zM3 8h1v2h-1zM4 8h1v2h-1zM5 8h1v2h-1zM6 8h1v2h-1zM7 8h1v2h-1zM8 8h1v2h-1zM9 8h1v2h-1zM10 8h1v2h-1zM11 8h1v2h-1zM12 8h1v2h-1zM0 10h1v2h-1zM1 10h1v2h-1zM2 10h1v2h-1zM3 10h1v2h-1zM4 10h1v2h-1zM5 10h1v2h-1zM6 10h1v2h-1zM7 10h1v2h-1zM8 10h1v2h-1zM9 10h1v2h-1zM10 10h1v2h-1zM11 10h1v2h-1zM12 10h1v2h-1zM0 12h1v2h-1zM1 12h1v2h-1zM2 12h1v2h-1zM3 12h1v2h-1zM4 12h1v2h-1zM5 12h1v2h-1zM6 12h1v2h-1zM7 12h1v2h-1zM8 12h1v2h-1zM9 12h1v2h-1zM10 12h1v2h-1zM11 12h1v2h-1zM12 12h1v2h-1zM0 14h1v2h-1zM1 14h1v2h-1zM2 14h1v2h-1zM3 14h1v2h-1zM4 14h1v2h-1zM5 14h1v2h-1zM6 14h1v2h-1zM7 14h1v2h-1zM8 14h1v2h-1zM9 14h1v2h-1zM10 14h1v2h-1zM11 14h1v2h-1zM12 14h1v2h-1z"/><path fill="#BE1841" d="M1 5h.5v1h-.5zM1.5 5h.5v1h-.5zM5 5h.5v1h-.5zM5.5 5h.5v1h-.5zM1 6h.5v1h-.5zM1.5 6h.5v1h-.5zM1 7h.5v1h-.5zM1.5 7h.5v1h-.5zM3 7h.5v1h-.5zM3.5 7h.5v1h-.5zM4 6h.5v1h-.5zM4.5 6h.5v1h-.5zM8.5 7h.5v1h-.5zM9 6h.5v1h-.5zM9.5 6h.5v1h-.5zM9 7h.5v1h-.5zM9.5 7h.5v1h-.5zM10 7h.5v1h-.5zM1 8h.5v1h-.5zM1.5 8h.5v1h-.5zM1 9h.5v1h-.5zM1.5 9h.5v1h-.5zM2 8h.5v1h-.5zM2.5 8h.5v1h-.5zM3 9h.5v1h-.5zM3.5 9h.5v1h-.5zM7.5 8h.5v1h-.5zM7.5 9h.5v1h-.5zM8 8h.5v1h-.5zM8.5 8h.5v1h-.5zM8 9h.5v1h-.5zM8.5 9h.5v1h-.5zM9 8h.5v1h-.5zM9.5 8h.5v1h-.5zM9 9h.5v1h-.5zM9.5 9h.5v1h-.5zM10 8h.5v1h-.5zM10.5 8h.5v1h-.5zM10 9h.5v1h-.5zM10.5 9h.5v1h-.5zM11 8h.5v1h-.5zM11 9h.5v1h-.5zM1 10h.5v1h-.5zM1.5 10h.5v1h-.5zM1 11h.5v1h-.5zM1.5 11h.5v1h-.5zM4 10h.5v1h-.5zM4.5 10h.5v1h-.5zM5 11h.5v1h-.5zM5.5 11h.5v1h-.5zM8.5 10h.5v1h-.5zM9 10h.5v1h-.5zM9.5 10h.5v1h-.5zM9 11h.5v1h-.5zM9.5 11h.5v1h-.5zM10 10h.5v1h-.5z"/><path fill="#F3ECD9" d="M0 16h.5v1h-.5zM0.5 16h.5v1h-.5zM0.5 17h.5v1h-.5zM1 16h1v2h-1zM2 16h1v2h-1zM3 16h1v2h-1zM4 16h1v2h-1zM5 16h1v2h-1zM6 16h1v2h-1zM7 16h1v2h-1zM8 16h1v2h-1zM9 16h1v2h-1zM10 16h1v2h-1zM11 16h1v2h-1zM12 16h.5v1h-.5zM12.5 16h.5v1h-.5zM12 17h.5v1h-.5z"/><text x="1.5" y="3.55" fill="#BE1841">K</text><text x="2.5" y="3.55" fill="#BE1841">♦</text><text x="10.5" y="15.55" fill="#BE1841">♦</text><text x="11.5" y="15.55" fill="#BE1841">K</text></svg></div>
+        <figure>
+          <a href="preview.png">
+            <img src="preview.png" width="1280" height="820" loading="lazy" alt="River Club in a terminal: a green felt poker table with six seated players, four community cards on the board, your ace and king at the bottom, and buttons to fold, call, raise or go all-in.">
+          </a>
+        </figure>
+        <span class="folio" aria-hidden="true">4</span>
+      </div>
+
+      <section class="page" aria-labelledby="play-title">
+        <h2 id="play-title">How to play</h2>
+        <h3>Solo</h3>
+        <p>Sit down at the table and play against computer players.</p>
+        <h3>With friends on a LAN (2&ndash;6 players)</h3>
+        <ol>
+          <li>One player presses <kbd>H</kbd> on the Play tab to host, then picks a table name and a player name.</li>
+          <li>The host shares the invite.</li>
+          <li>Everyone else presses <kbd>J</kbd> on the Play tab to join, and picks a player name.</li>
+          <li>Press <kbd>T</kbd> to chat beside the table. Enter sends, Esc closes.</li>
+        </ol>
+        <p class="small">Windows, Linux and macOS players can share a table. If Windows Firewall asks the first time you host, allow access on private networks.</p>
+        <p class="small">LAN games use TCP port 47321. Traffic is <strong>not encrypted</strong>, so only play on a network you trust.</p>
+        <span class="folio" aria-hidden="true">5</span>
+      </section>
+    </div>
+
+    <div class="spread">
+      <section class="page night" id="keys" aria-labelledby="keys-title">
+        <h2 id="keys-title">Default keys</h2>
+        <ul class="keys">
+          <li><kbd class="call">C</kbd>Check / call</li>
+          <li><kbd class="fold">F</kbd>Fold</li>
+          <li><kbd class="raise">R</kbd>Raise</li>
+          <li><kbd class="allin">A</kbd>All-in</li>
+          <li><kbd>H</kbd>Hand log</li>
+          <li><kbd>?</kbd>Help</li>
+          <li><kbd>M</kbd>Menu</li>
+          <li><kbd>Q</kbd>Quit</li>
+        </ul>
+        <p class="small">To remap keys, open Settings and press <kbd>K</kbd>.</p>
+        <span class="folio" aria-hidden="true">6</span>
+      </section>
+
+      <section class="page" id="updates" aria-labelledby="updates-title">
+        <h2 id="updates-title">Updates</h2>
+        <p>River Club checks for a new version each time it starts. If there is one, it verifies the download's checksum and updates itself.</p>
+        <p>If it cannot reach this site, it just starts the version you already have. To skip the check, start it like this:</p>
+        <pre><code>river-club --no-update</code></pre>
+        <span class="folio" aria-hidden="true">7</span>
+      </section>
+    </div>
+  </main>
+</div>
+
+<footer>
+  <p>River Club version 1.2.1</p>
+  <p>No real money. No accounts.</p>
+</footer>
+
+<script>
+(function () {
+  var switcher = document.querySelector(".os");
+  var choices = Array.prototype.slice.call(switcher.querySelectorAll("button"));
+
+  function show(os) {
+    choices.forEach(function (choice) {
+      var on = choice.getAttribute("data-os") === os;
+      choice.setAttribute("aria-pressed", on);
+      document.getElementById(choice.getAttribute("data-os")).hidden = !on;
+    });
+  }
+
+  choices.forEach(function (choice) {
+    choice.addEventListener("click", function () {
+      show(choice.getAttribute("data-os"));
+      mark();
+    });
+  });
+  // Show the visitor's own system first; a link to either installer wins.
+  var linked = location.hash.slice(1);
+  show(linked === "windows" || linked === "unix" ? linked : /Windows/.test(navigator.userAgent) ? "windows" : "unix");
+  switcher.hidden = false;
+
+  Array.prototype.forEach.call(document.querySelectorAll("button.copy"), function (button) {
+    var label = button.querySelector("span");
+    var command = document.getElementById(button.getAttribute("data-copy"));
+    var timer;
+    button.hidden = false;
+
+    function say(text, copied) {
+      clearTimeout(timer);
+      label.textContent = text;
+      button.classList.toggle("done", copied);
+      if (copied) button.parentNode.classList.add("copied");
+      timer = setTimeout(function () {
+        label.textContent = "Copy the line";
+        button.classList.remove("done");
+      }, 2500);
+    }
+
+    function fallback() {
+      var range = document.createRange();
+      range.selectNodeContents(command);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      say("Press Ctrl/\u2318+C", false);
+    }
+
+    button.addEventListener("click", function () {
+      if (!navigator.clipboard) return fallback();
+      navigator.clipboard.writeText(command.textContent).then(function () { say("Copied!", true); }, fallback);
+    });
+  });
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tabs a"));
+  var sections = tabs.map(function (tab) { return document.querySelector(tab.getAttribute("href")); });
+
+  // Side-by-side pages share the line, so both tabs of an open spread light up.
+  function mark() {
+    var line = window.innerHeight * .4;
+    var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    if (atEnd) line = sections[sections.length - 1].getBoundingClientRect().top + 1;
+    tabs.forEach(function (tab, i) {
+      var box = sections[i].getBoundingClientRect();
+      if (box.top <= line && box.bottom > line) tab.setAttribute("aria-current", "true");
+      else tab.removeAttribute("aria-current");
+    });
+  }
+
+  window.addEventListener("scroll", mark, { passive: true });
+  window.addEventListener("resize", mark);
+  mark();
+})();
+</script>
+</body>
+</html>
