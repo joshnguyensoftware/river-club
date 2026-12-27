@@ -8,8 +8,8 @@ related_targets: []
 # Release page
 
 - Scope: `site/index.html`, the public download page. Mode: persuade.
-- Audience: friends the owner sends the link to, on Linux or macOS with a terminal.
-- Job: copy the install line and get to a running game; join a friend's table.
+- Audience: friends the owner sends the link to, on Windows, Linux or macOS.
+- Job: install (Windows download or PowerShell line, or the shell line) and get to a running game; join a friend's table.
 - Proof: the game's own portraits and `preview.png`, a real screenshot.
 - Constraints: keep the page's text and install steps; placeholders `__BASE_URL__`
   and `__VERSION__`; no requests to other sites; publish only after the owner

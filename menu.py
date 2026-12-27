@@ -1,9 +1,7 @@
 """Play and Settings tabs. The preview never touches the tournament's deck."""
 
-import os
-from pathlib import Path
-
 from card_art import draw_card
+from console import state_dir
 from felt import Canvas, GOLD, INK, MINT, MUTED, PANEL, TEXT
 from keys import DEFAULTS, LABELS, label, load as load_keys, save as save_keys, use, valid_key
 from portraits import portrait
@@ -24,8 +22,7 @@ LOGO = (
 
 
 def preference_path():
-    root = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(root) / "river-club" / "graphics"
+    return state_dir() / "graphics"
 
 
 def load_detail():

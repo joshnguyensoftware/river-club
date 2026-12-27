@@ -139,6 +139,7 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), "River Club 1.0.0")
             self.assertEqual(result.stderr, "")
 
+    @unittest.skipIf(os.name == "nt", "get.sh is for Linux and macOS")
     def test_web_installer_installs_the_published_program(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

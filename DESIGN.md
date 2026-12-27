@@ -262,13 +262,15 @@ Gutter and tab shadows are removed below 62rem, where pages are separate sheets.
 
 ## Shapes
 
-Gently rounded paper, hard-edged pixels. Inline keys use 5px; command blocks, buttons and keycaps 8px; tabs, the note box and the screenshot 10px; single-column pages 12px; desktop spreads 14px on the outer shell only. Rules and outlines are 3px solid; the screenshot frame is 4px navy. Portraits and cards are inline SVG with `shape-rendering="crispEdges"`, square and unclipped.
+Gently rounded paper, hard-edged pixels. Switch choices use 3px; inline keys 5px; command blocks, buttons and keycaps 8px; tabs, the note box and the screenshot 10px; single-column pages 12px; desktop spreads 14px on the outer shell only. Rules and outlines are 3px solid; the screenshot frame is 4px navy. Portraits and cards are inline SVG with `shape-rendering="crispEdges"`, square and unclipped.
 
 ## Components
 
 ### Buttons
 Chunky, pressable keys.
 - **Copy:** full width, 3.75rem minimum, mint with a 3px mint border and a 7px `mint-lip` bottom edge. Hover brightens by 8%. Active shrinks the edge to 3px and drops 4px. Done turns paper with an ink border, shows a drawn check and stamps in from 1.06 scale, then resets after 2.5 seconds. It is hidden without JavaScript.
+- **Windows download:** the same mint key as Copy; it is that view's primary action, and the PowerShell line's Copy key steps down to paper with an ink border, 3rem tall.
+- **System switch:** two pixel-lettered choices inside a 3px ink frame with a 3px inset; the pressed one is ink with paper text. It preselects the visitor's system, shows one installer at a time, and is hidden without JavaScript, where both installers show under their own titles.
 - **Download:** an ink block with gold pixel lettering, full width; hover darkens to navy and underlines.
 
 ### Chips
@@ -284,7 +286,7 @@ Thumb tabs. On desktop they are vertical lettering on a sticky fore-edge rail, r
 Ink with bold paper monospace that wraps rather than scrolls; navy on felt and night pages.
 
 ### Numbered Steps
-Large ruby pixel numerals hang in a 3rem margin. Copying replaces step one's numeral with a boxed ruby check that stays.
+Large ruby pixel numerals hang in a 3rem margin. Copying a command replaces step one's numeral with a boxed ruby check that stays.
 
 ### The Cast
 Six 8×8 portraits, each named in its seat color, three across on the cover and six across on narrow screens. On load each drops 1.5rem into its seat, 0.06s apart over 0.5s with `cubic-bezier(.16, 1, .3, 1)`.

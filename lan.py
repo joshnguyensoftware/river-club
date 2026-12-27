@@ -42,6 +42,17 @@ def lan_address():
     except (ImportError, OSError):
         pass
     if not addresses:
+        # Windows and macOS: ask which local address the default route uses.
+        # Connecting a UDP socket sends nothing. 192.0.2.1 is a documentation address.
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.connect(("192.0.2.1", 9))
+                ip = sock.getsockname()[0]
+            if local(ip) and not ip.startswith("127."):
+                return ip
+        except OSError:
+            pass
+    if not addresses:
         try:
             addresses = [(False, ip) for ip in socket.gethostbyname_ex(socket.gethostname())[2]]
         except OSError:
@@ -134,7 +145,9 @@ class Dealer:
     def __enter__(self):
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            # On Windows SO_REUSEADDR would let another program take over the port.
+            reuse = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
+            self.listener.setsockopt(socket.SOL_SOCKET, reuse, 1)
             self.listener.bind((self.address, self.port))
             self.listener.listen(8)
             self.listener.setblocking(False)
