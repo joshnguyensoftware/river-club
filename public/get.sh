@@ -1,11 +1,11 @@
 #!/bin/sh
-# River Club installer:  curl -fsSL https://river-club.invalid/get.sh | sh
+# River Club installer:  curl -fsSL https://river-club.apps.grok.bot/get.sh | sh
 # Installs for the current user. No root, no pip, no extra packages.
 set -eu
 
 # Everything lives in main(), so a download cut off halfway runs nothing.
 main() {
-    base="https://river-club.invalid"
+    base="https://river-club.apps.grok.bot"
     fail() { echo "River Club: $*" >&2; exit 1; }
 
     case "$(uname -s)" in
