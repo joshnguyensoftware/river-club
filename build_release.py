@@ -166,6 +166,7 @@ def write_page(publish, base, version):
         text = text.replace("__BASE_URL__", base).replace("__VERSION__", version)
         (publish / name).write_text(text, encoding="utf-8")
     shutil.copy2(ROOT / "preview.png", publish / "preview.png")
+    shutil.copytree(ROOT / "site" / "fonts", publish / "fonts")
 
 
 def app_version():

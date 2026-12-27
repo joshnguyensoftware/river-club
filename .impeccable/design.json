@@ -1,0 +1,574 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T04:19:30Z",
+  "title": "Design System: River Club",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "neutral",
+        "displayName": "Table Navy",
+        "canonical": "#09121E",
+        "tonalRamp": [
+          "oklch(15% 0.016 256)",
+          "oklch(26% 0.021 256)",
+          "oklch(38% 0.027 256)",
+          "oklch(50% 0.028 256)",
+          "oklch(62% 0.028 256)",
+          "oklch(74% 0.026 256)",
+          "oklch(85% 0.018 256)",
+          "oklch(95% 0.009 256)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Night Stock",
+        "canonical": "#132434",
+        "tonalRamp": [
+          "oklch(15% 0.021 248)",
+          "oklch(26% 0.029 248)",
+          "oklch(38% 0.036 248)",
+          "oklch(50% 0.038 248)",
+          "oklch(62% 0.038 248)",
+          "oklch(74% 0.034 248)",
+          "oklch(85% 0.025 248)",
+          "oklch(95% 0.011 248)"
+        ]
+      },
+      "felt": {
+        "role": "primary",
+        "displayName": "Felt Green",
+        "canonical": "#0D6255",
+        "tonalRamp": [
+          "oklch(15% 0.043 179)",
+          "oklch(26% 0.058 179)",
+          "oklch(38% 0.074 179)",
+          "oklch(50% 0.078 179)",
+          "oklch(62% 0.078 179)",
+          "oklch(74% 0.070 179)",
+          "oklch(85% 0.050 179)",
+          "oklch(95% 0.023 179)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#FFFCF1",
+        "tonalRamp": [
+          "oklch(15% 0.008 94)",
+          "oklch(26% 0.011 94)",
+          "oklch(38% 0.014 94)",
+          "oklch(50% 0.015 94)",
+          "oklch(62% 0.015 94)",
+          "oklch(74% 0.013 94)",
+          "oklch(85% 0.010 94)",
+          "oklch(95% 0.004 94)"
+        ]
+      },
+      "paper-edge": {
+        "role": "neutral",
+        "displayName": "Card Edge",
+        "canonical": "#F3ECD9",
+        "tonalRamp": [
+          "oklch(15% 0.014 90)",
+          "oklch(26% 0.020 90)",
+          "oklch(38% 0.025 90)",
+          "oklch(50% 0.026 90)",
+          "oklch(62% 0.026 90)",
+          "oklch(74% 0.024 90)",
+          "oklch(85% 0.017 90)",
+          "oklch(95% 0.008 90)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#132743",
+        "tonalRamp": [
+          "oklch(15% 0.032 257)",
+          "oklch(26% 0.044 257)",
+          "oklch(38% 0.056 257)",
+          "oklch(50% 0.058 257)",
+          "oklch(62% 0.058 257)",
+          "oklch(74% 0.053 257)",
+          "oklch(85% 0.038 257)",
+          "oklch(95% 0.018 257)"
+        ]
+      },
+      "ruby": {
+        "role": "secondary",
+        "displayName": "Card Ruby",
+        "canonical": "#BE1841",
+        "tonalRamp": [
+          "oklch(15% 0.107 16)",
+          "oklch(26% 0.146 16)",
+          "oklch(38% 0.185 16)",
+          "oklch(50% 0.195 16)",
+          "oklch(62% 0.195 16)",
+          "oklch(74% 0.176 16)",
+          "oklch(85% 0.127 16)",
+          "oklch(95% 0.059 16)"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Pixel Gold",
+        "canonical": "#FFD080",
+        "tonalRamp": [
+          "oklch(15% 0.061 80)",
+          "oklch(26% 0.084 80)",
+          "oklch(38% 0.106 80)",
+          "oklch(50% 0.112 80)",
+          "oklch(62% 0.112 80)",
+          "oklch(74% 0.100 80)",
+          "oklch(85% 0.073 80)",
+          "oklch(95% 0.033 80)"
+        ]
+      },
+      "mint": {
+        "role": "primary",
+        "displayName": "Call Mint",
+        "canonical": "#60F2C1",
+        "tonalRamp": [
+          "oklch(15% 0.079 168)",
+          "oklch(26% 0.108 168)",
+          "oklch(38% 0.137 168)",
+          "oklch(50% 0.144 168)",
+          "oklch(62% 0.144 168)",
+          "oklch(74% 0.130 168)",
+          "oklch(85% 0.094 168)",
+          "oklch(95% 0.043 168)"
+        ]
+      },
+      "mint-lip": {
+        "role": "primary",
+        "displayName": "Call Mint Lip",
+        "canonical": "#1D9B7C",
+        "tonalRamp": [
+          "oklch(15% 0.063 171)",
+          "oklch(26% 0.086 171)",
+          "oklch(38% 0.108 171)",
+          "oklch(50% 0.114 171)",
+          "oklch(62% 0.114 171)",
+          "oklch(74% 0.103 171)",
+          "oklch(85% 0.074 171)",
+          "oklch(95% 0.034 171)"
+        ]
+      },
+      "felt-mint": {
+        "role": "neutral",
+        "displayName": "Felt Mint",
+        "canonical": "#9FF8D9",
+        "tonalRamp": [
+          "oklch(15% 0.053 170)",
+          "oklch(26% 0.072 170)",
+          "oklch(38% 0.092 170)",
+          "oklch(50% 0.096 170)",
+          "oklch(62% 0.096 170)",
+          "oklch(74% 0.087 170)",
+          "oklch(85% 0.063 170)",
+          "oklch(95% 0.029 170)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Table Text",
+        "canonical": "#EFF7FF",
+        "tonalRamp": [
+          "oklch(15% 0.008 248)",
+          "oklch(26% 0.010 248)",
+          "oklch(38% 0.013 248)",
+          "oklch(50% 0.014 248)",
+          "oklch(62% 0.014 248)",
+          "oklch(74% 0.012 248)",
+          "oklch(85% 0.009 248)",
+          "oklch(95% 0.004 248)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#9CB2C4",
+        "tonalRamp": [
+          "oklch(15% 0.020 243)",
+          "oklch(26% 0.027 243)",
+          "oklch(38% 0.034 243)",
+          "oklch(50% 0.036 243)",
+          "oklch(62% 0.036 243)",
+          "oklch(74% 0.032 243)",
+          "oklch(85% 0.023 243)",
+          "oklch(95% 0.011 243)"
+        ]
+      },
+      "fold": {
+        "role": "tertiary",
+        "displayName": "Fold Slate",
+        "canonical": "#33495F",
+        "tonalRamp": [
+          "oklch(15% 0.026 249)",
+          "oklch(26% 0.035 249)",
+          "oklch(38% 0.044 249)",
+          "oklch(50% 0.046 249)",
+          "oklch(62% 0.046 249)",
+          "oklch(74% 0.042 249)",
+          "oklch(85% 0.030 249)",
+          "oklch(95% 0.014 249)"
+        ]
+      },
+      "coral": {
+        "role": "tertiary",
+        "displayName": "All-in Coral",
+        "canonical": "#FF8990",
+        "tonalRamp": [
+          "oklch(15% 0.079 17)",
+          "oklch(26% 0.107 17)",
+          "oklch(38% 0.136 17)",
+          "oklch(50% 0.143 17)",
+          "oklch(62% 0.143 17)",
+          "oklch(74% 0.129 17)",
+          "oklch(85% 0.093 17)",
+          "oklch(95% 0.043 17)"
+        ]
+      },
+      "seat-you": {
+        "role": "tertiary",
+        "displayName": "Seat Mint",
+        "canonical": "#59F5BE",
+        "tonalRamp": [
+          "oklch(15% 0.084 166)",
+          "oklch(26% 0.115 166)",
+          "oklch(38% 0.145 166)",
+          "oklch(50% 0.153 166)",
+          "oklch(62% 0.153 166)",
+          "oklch(74% 0.138 166)",
+          "oklch(85% 0.099 166)",
+          "oklch(95% 0.046 166)"
+        ]
+      },
+      "seat-nova": {
+        "role": "tertiary",
+        "displayName": "Seat Violet",
+        "canonical": "#C2A0FF",
+        "tonalRamp": [
+          "oklch(15% 0.075 300)",
+          "oklch(26% 0.102 300)",
+          "oklch(38% 0.130 300)",
+          "oklch(50% 0.137 300)",
+          "oklch(62% 0.137 300)",
+          "oklch(74% 0.123 300)",
+          "oklch(85% 0.089 300)",
+          "oklch(95% 0.041 300)"
+        ]
+      },
+      "seat-otis": {
+        "role": "tertiary",
+        "displayName": "Seat Amber",
+        "canonical": "#FFC45D",
+        "tonalRamp": [
+          "oklch(15% 0.075 79)",
+          "oklch(26% 0.103 79)",
+          "oklch(38% 0.130 79)",
+          "oklch(50% 0.137 79)",
+          "oklch(62% 0.137 79)",
+          "oklch(74% 0.123 79)",
+          "oklch(85% 0.089 79)",
+          "oklch(95% 0.041 79)"
+        ]
+      },
+      "seat-juno": {
+        "role": "tertiary",
+        "displayName": "Seat Pink",
+        "canonical": "#FF8AC1",
+        "tonalRamp": [
+          "oklch(15% 0.085 352)",
+          "oklch(26% 0.115 352)",
+          "oklch(38% 0.146 352)",
+          "oklch(50% 0.154 352)",
+          "oklch(62% 0.154 352)",
+          "oklch(74% 0.138 352)",
+          "oklch(85% 0.100 352)",
+          "oklch(95% 0.046 352)"
+        ]
+      },
+      "seat-ash": {
+        "role": "tertiary",
+        "displayName": "Seat Cyan",
+        "canonical": "#56E6FF",
+        "tonalRamp": [
+          "oklch(15% 0.069 211)",
+          "oklch(26% 0.094 211)",
+          "oklch(38% 0.119 211)",
+          "oklch(50% 0.125 211)",
+          "oklch(62% 0.125 211)",
+          "oklch(74% 0.113 211)",
+          "oklch(85% 0.082 211)",
+          "oklch(95% 0.038 211)"
+        ]
+      },
+      "seat-pip": {
+        "role": "tertiary",
+        "displayName": "Seat Lime",
+        "canonical": "#B8F76A",
+        "tonalRamp": [
+          "oklch(15% 0.101 130)",
+          "oklch(26% 0.137 130)",
+          "oklch(38% 0.174 130)",
+          "oklch(50% 0.183 130)",
+          "oklch(62% 0.183 130)",
+          "oklch(74% 0.165 130)",
+          "oklch(85% 0.119 130)",
+          "oklch(95% 0.055 130)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The wordmark only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One per page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Subsections and player names."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Control labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Thumb tabs and folios."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The cover pitch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Instructions."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Caveats, the requirements note, footer."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Commands."
+      }
+    },
+    "shadows": [
+      {
+        "name": "gutter-left",
+        "value": "inset -34px 0 40px -30px rgba(0,0,0,.35)",
+        "purpose": "Left paper page at the gutter."
+      },
+      {
+        "name": "gutter-left-felt",
+        "value": "inset -34px 0 40px -24px rgba(0,0,0,.6)",
+        "purpose": "Left felt page at the gutter."
+      },
+      {
+        "name": "gutter-right",
+        "value": "inset 34px 0 40px -30px rgba(0,0,0,.3)",
+        "purpose": "Right page at the gutter."
+      },
+      {
+        "name": "lifted-tab",
+        "value": "0 6px 16px rgba(0,0,0,.5)",
+        "purpose": "Current thumb tab on desktop."
+      },
+      {
+        "name": "laid-photo",
+        "value": "0 18px 40px rgba(0,0,0,.45)",
+        "purpose": "Screenshot."
+      },
+      {
+        "name": "laid-cards",
+        "value": "drop-shadow(0 10px 12px rgba(0,0,0,.35))",
+        "purpose": "Two-card hand (CSS filter)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Tabs, cast entrance, copy stamp."
+      },
+      {
+        "name": "sit",
+        "value": ".5s, translateY(-1.5rem), .06s stagger",
+        "purpose": "Cast takes its seats on load."
+      },
+      {
+        "name": "stamp",
+        "value": ".28s from scale(1.06)",
+        "purpose": "Copy confirmation."
+      },
+      {
+        "name": "tab-pull",
+        "value": ".18s width and margin",
+        "purpose": "Tab hover and current state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-page",
+        "value": "62rem"
+      },
+      {
+        "name": "page-container",
+        "value": "30rem"
+      },
+      {
+        "name": "keys-one-column",
+        "value": "26rem"
+      },
+      {
+        "name": "tabs-wrap",
+        "value": "22.5rem"
+      },
+      {
+        "name": "short-desktop",
+        "value": "max-height 52rem"
+      },
+      {
+        "name": "shorter-desktop",
+        "value": "max-height 46rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Copy Key",
+      "kind": "button",
+      "description": "The one primary action: copy the install line.",
+      "html": "<button type=\"button\" class=\"ds-copy\">Copy the line</button>",
+      "css": ".ds-copy { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.75rem; padding: .25rem 1rem; background: #60F2C1; color: #09121E; border: 3px solid #60F2C1; border-bottom: 7px solid #1D9B7C; border-radius: 8px; font: 400 2.1rem/1 \"Jersey 10\", ui-monospace, monospace; cursor: pointer; } .ds-copy:hover { filter: brightness(1.08); } .ds-copy:active { border-bottom-width: 3px; transform: translateY(4px); } .ds-copy:focus-visible { outline: 3px solid #BE1841; outline-offset: 3px; }",
+      "refersTo": "button-copy"
+    },
+    {
+      "name": "Copy Key, Done",
+      "kind": "button",
+      "description": "Confirmation state, held for 2.5 seconds.",
+      "html": "<button type=\"button\" class=\"ds-copy-done\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" aria-hidden=\"true\"><path d=\"M4 12.5 10 18 20 6\"/></svg>Copied!</button>",
+      "css": ".ds-copy-done { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; min-height: 3.75rem; padding: .25rem 1rem; background: #FFFCF1; color: #132743; border: 3px solid #132743; border-bottom-width: 7px; border-radius: 8px; font: 400 2.1rem/1 \"Jersey 10\", ui-monospace, monospace; cursor: pointer; } .ds-copy-done:hover { filter: brightness(1.08); } .ds-copy-done:active { border-bottom-width: 3px; transform: translateY(4px); } .ds-copy-done:focus-visible { outline: 3px solid #BE1841; outline-offset: 3px; }",
+      "refersTo": "button-copy-done"
+    },
+    {
+      "name": "Download Button",
+      "kind": "button",
+      "description": "Full-width archive link.",
+      "html": "<a class=\"ds-download\" href=\"#\">Download river-club.tar.gz</a>",
+      "css": ".ds-download { display: block; padding: .7rem 1rem; background: #132743; color: #FFD080; border-radius: 8px; font: 400 2rem/1.1 \"Jersey 10\", ui-monospace, monospace; text-align: center; text-decoration: none; overflow-wrap: anywhere; } .ds-download:hover { background: #09121E; text-decoration: underline; text-underline-offset: 3px; } .ds-download:focus-visible { outline: 3px solid #BE1841; outline-offset: 3px; }",
+      "refersTo": "button-download"
+    },
+    {
+      "name": "Thumb Tabs",
+      "kind": "nav",
+      "description": "Fore-edge section tabs; the open one turns paper and widens.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\" aria-current=\"true\" style=\"--tab:#FFC45D\">Start</a><a href=\"#\" style=\"--tab:#C2A0FF\">By hand</a><a href=\"#\" style=\"--tab:#56E6FF\">You need</a></nav>",
+      "css": ".ds-tabs { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding-left: .75rem; } .ds-tabs a { display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 7rem; writing-mode: vertical-rl; background: var(--tab); color: #09121E; border-radius: 0 10px 10px 0; font: 400 1.6rem/1 \"Jersey 10\", ui-monospace, monospace; white-space: nowrap; text-decoration: none; transition: width .18s cubic-bezier(.16,1,.3,1), margin .18s cubic-bezier(.16,1,.3,1); } .ds-tabs a:hover { width: 2.75rem; } .ds-tabs a[aria-current] { width: 4rem; margin-left: -.75rem; background: #FFFCF1; color: #132743; border: .5rem solid var(--tab); border-left: 0; box-shadow: 0 6px 16px rgba(0,0,0,.5); } .ds-tabs a:focus-visible { outline: 3px solid #FFD080; outline-offset: 3px; }",
+      "refersTo": "thumb-tab"
+    },
+    {
+      "name": "Command Block",
+      "kind": "custom",
+      "description": "A command on its own line, wrapping rather than scrolling.",
+      "html": "<pre class=\"ds-command\"><code>river-club --no-update</code></pre>",
+      "css": ".ds-command { margin: 0; padding: .85rem 1rem; background: #132743; color: #FFFCF1; border-radius: 8px; font: 700 1rem/1.5 ui-monospace, \"SFMono-Regular\", Menlo, Consolas, \"DejaVu Sans Mono\", \"Liberation Mono\", monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .ds-command code { font: inherit; }",
+      "refersTo": "command-block"
+    },
+    {
+      "name": "Keycaps",
+      "kind": "chip",
+      "description": "Default keys, colored by action.",
+      "html": "<ul class=\"ds-keys\"><li><kbd class=\"ds-call\">C</kbd>Check / call</li><li><kbd class=\"ds-fold\">F</kbd>Fold</li><li><kbd class=\"ds-raise\">R</kbd>Raise</li><li><kbd class=\"ds-allin\">A</kbd>All-in</li></ul>",
+      "css": ".ds-keys { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem 1rem; margin: 0; padding: 1rem; list-style: none; background: #132434; color: #EFF7FF; font: 1.125rem/1.55 \"Atkinson Hyperlegible\", system-ui, sans-serif; } .ds-keys li { display: flex; align-items: center; gap: .75rem; } .ds-keys kbd { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; background: #FFFCF1; color: #09121E; border-radius: 8px; font: 400 2rem/1 \"Jersey 10\", ui-monospace, monospace; } .ds-keys .ds-call { background: #60F2C1; } .ds-keys .ds-fold { background: #33495F; color: #EFF7FF; border: 2px solid #9CB2C4; } .ds-keys .ds-raise { background: #FFD080; } .ds-keys .ds-allin { background: #FF8990; }",
+      "refersTo": "keycap"
+    },
+    {
+      "name": "Requirements Note",
+      "kind": "card",
+      "description": "The one boxed element inside a page.",
+      "html": "<p class=\"ds-note\"><strong>Check first:</strong> Python 3.10 or newer, and a UTF-8 terminal at least 76&times;21. <a href=\"#\">Requirements</a></p>",
+      "css": ".ds-note { margin: 0; padding: .7rem 1rem; background: #FFFCF1; color: #132743; border: 3px solid #132743; border-radius: 10px; font: 1rem/1.55 \"Atkinson Hyperlegible\", system-ui, sans-serif; } .ds-note a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 2px; } .ds-note a:focus-visible { outline: 3px solid #BE1841; outline-offset: 3px; }",
+      "refersTo": "note"
+    },
+    {
+      "name": "Numbered Step",
+      "kind": "custom",
+      "description": "Ruby pixel numeral; becomes a boxed check after copying.",
+      "html": "<ol class=\"ds-steps\"><li class=\"ds-copied\"><b>Paste this line and press Enter.</b></li><li><b>Then start the game:</b></li></ol>",
+      "css": ".ds-steps { margin: 0; padding: 1rem; list-style: none; counter-reset: step; background: #FFFCF1; color: #132743; font: 1.125rem/1.55 \"Atkinson Hyperlegible\", system-ui, sans-serif; } .ds-steps li { position: relative; margin-bottom: 1rem; padding-left: 3rem; counter-increment: step; } .ds-steps li::before { content: counter(step); position: absolute; top: -.35rem; left: 0; color: #BE1841; font: 3.25rem/1 \"Jersey 10\", ui-monospace, monospace; } .ds-steps li.ds-copied::before { content: ''; top: 0; width: 2.25rem; height: 2.25rem; box-sizing: border-box; border: 3px solid #BE1841; border-radius: 6px; background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BE1841' stroke-width='4'%3E%3Cpath d='M4 12.5 10 18 20 6'/%3E%3C/svg%3E\") center / 75% no-repeat; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Game Manual",
+    "overview": "The page is River Club's printed manual, lying open on the game's own navy. Installing is step one of playing, so instructions are laid out as numbered booklet pages with a fore edge of thumb tabs, and the game itself supplies the decoration: its pixel portraits, its cards, its screenshot and its six seat colors.\n\nThe material is paper, felt and night stock. Headings and names are set in pixel lettering; sentences are set in a highly legible sans so a friend can follow them while typing into a terminal. Color is saturated and flat, and depth only describes the booklet as an object.\n\nIt refuses the casino-felt hero with feature cards. Felt is one page stock among three, not a backdrop for marketing.",
+    "keyCharacteristics": [
+      "Two-page spreads with a shaded gutter and folio numbers",
+      "Colored thumb tabs that mark the open section",
+      "Gold pixel lettering on felt and night, ruby on paper",
+      "Navy command blocks and a physical mint Copy key",
+      "Pixel art from the game, rendered with hard edges"
+    ],
+    "rules": [
+      {
+        "name": "The Three Stocks Rule",
+        "body": "A page is paper, felt or night, and it sits on navy. Paper takes ink text and ruby headings; felt and night take table text and gold headings.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seats Are Signals Rule",
+        "body": "Seat colors identify a player or a section. On felt, set a name in its pure seat color at 24px or larger; below that, mix it 60% with white so it stays readable.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pixel Speaks Short Rule",
+        "body": "Jersey 10 is for names, headings, numerals, key legends and control labels. Sentences are Atkinson Hyperlegible.",
+        "section": "typography"
+      },
+      {
+        "name": "The Typed Things Rule",
+        "body": "Monospace is for what the reader types or presses.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Question Rule",
+        "body": "Each page answers one question under one headline.",
+        "section": "layout"
+      },
+      {
+        "name": "The Line Stands Alone Rule",
+        "body": "A command gets its own block, never a place inside a sentence when the reader is meant to paste it.",
+        "section": "layout"
+      },
+      {
+        "name": "The Object Rule",
+        "body": "A shadow has to describe the booklet or something resting on it. Text, notes and keycaps stay flat.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** lay new content out as a manual page on one of the three stocks, with one headline.",
+      "**Do** use the game's own portraits, card faces, screenshot and palette as imagery.",
+      "**Do** tint secondary text on felt from the felt's own hue (`felt-mint`).",
+      "**Do** self-host fonts; the page requests nothing from other sites.",
+      "**Do** keep render edges crisp on pixel art."
+    ],
+    "donts": [
+      "**Don't** build a casino-felt hero with feature cards.",
+      "**Don't** set sentences in Jersey 10.",
+      "**Don't** set gold or mint text directly on paper.",
+      "**Don't** add hard offset box shadows; the Copy key's lip is a bottom border that collapses when pressed.",
+      "**Don't** nest boxed panels inside a page."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "649a635d6600cd3e17b452f1040058e868ad74132c94b601ed87f9a0b28f09e7"
+  }
+}
