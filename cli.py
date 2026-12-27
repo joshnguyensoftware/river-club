@@ -5,17 +5,13 @@ from contextlib import ExitStack
 import os
 import random
 import secrets
-import select
 import shutil
 import sys
 import time
 from textwrap import wrap
 
-if os.name == "posix":
-    import termios
-    import tty
-
 import bots
+import console
 from engine import Hand, Player, positions
 from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
@@ -34,31 +30,34 @@ NAMES = ("You", "Nova", "Otis", "Juno", "Ash", "Pip")
 
 class Terminal:
     def __init__(self, args):
-        self.live = (not args.plain and os.name == "posix" and sys.stdin.isatty()
+        self.live = (not args.plain and sys.stdin.isatty()
                      and sys.stdout.isatty() and (args.color or os.environ.get("TERM") != "dumb")
-                     and sys.stdout.encoding.lower().replace("-", "") == "utf8")
+                     and sys.stdout.encoding.lower().replace("-", "") == "utf8"
+                     and console.supports_table())
         self.color = args.color if args.color is not None else "NO_COLOR" not in os.environ
         self.detail = args.graphics or (load_detail() if self.live else "high")
         use(load_keys())
+        self.legacy = self.live and console.legacy_console()
         self.animate = self.live and not args.fast
         self.size = None
 
     def __enter__(self):
         if self.live:
-            self.fd = sys.stdin.fileno()
-            self.saved = termios.tcgetattr(self.fd)
+            self.keyboard = console.Keyboard()
             print("\033[?1049h\033[?25l", end="", flush=True)
-            tty.setcbreak(self.fd, termios.TCSANOW)
+            self.keyboard.single_keys()
         return self
 
     def __exit__(self, *exc):
         if self.live:
-            termios.tcsetattr(self.fd, termios.TCSAFLUSH, self.saved)
             print("\033[0m\033[?25h\033[?1049l", end="", flush=True)
+            self.keyboard.close()
 
     def draw(self, text):
         if self.live:
             # Repaint in one synchronized update, including after a resize.
+            if self.legacy:
+                text = text.translate(console.PLAIN_GLYPHS)
             frame = text.replace("\n", "\033[K\r\n")
             print("\033[?2026h\033[H" + frame + "\033[K\r\n\033[J\033[?2026l", end="", flush=True)
         else:
@@ -84,14 +83,14 @@ class Terminal:
 
     def line(self, prompt, *, lower=True):
         if self.live:
-            termios.tcsetattr(self.fd, termios.TCSANOW, self.saved)
-            print("\033[?25h", end="")
+            self.keyboard.whole_lines()
+            print("\033[?25h", end="", flush=True)
         try:
             text = input(self.prompt(prompt)).strip()
             return text.lower() if lower else text
         finally:
             if self.live:
-                tty.setcbreak(self.fd, termios.TCSANOW)
+                self.keyboard.single_keys()
                 print("\033[?25l", end="", flush=True)
 
     def key(self, prompt="", *, watch_size=False):
@@ -99,27 +98,12 @@ class Terminal:
             return self.line(prompt or "> ")
         print(self.prompt(prompt), end="", flush=True)
         if watch_size:
-            while not select.select([self.fd], [], [], 0.25)[0]:
+            while not self.keyboard.ready(0.25):
                 if self.size != shutil.get_terminal_size():
                     return "resize"
-        data = os.read(self.fd, 1)
-        if data in (b"", b"\x04"):
-            raise EOFError
-        if data == b"\t":
-            return "tab"
-        if data == b"\x1b":
-            if not select.select([self.fd], [], [], 0.03)[0]:
-                return "escape"
-            # Consume just this sequence. Never interpret an arrow's A/C as a bet.
-            if os.read(self.fd, 1) not in (b"[", b"O"):
-                return "unknown"
-            while select.select([self.fd], [], [], 0.02)[0]:
-                ch = os.read(self.fd, 1)
-                if not ch or b"@" <= ch <= b"~":
-                    return {b"A": "up", b"B": "down", b"C": "right", b"D": "left",
-                            b"Z": "tab"}.get(ch, "unknown")
-            return "unknown"
-        return data.decode("ascii", "replace").strip().lower()
+        else:
+            self.keyboard.ready(None)
+        return self.keyboard.read()
 
     def pages(self, game, text):
         if not self.live:

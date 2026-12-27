@@ -1,7 +1,6 @@
 """Saved action keys. Menu navigation stays on Enter, Esc, Tab and the arrows."""
 
-import os
-from pathlib import Path
+from console import state_dir
 
 DEFAULTS = {
     "fold": "f",
@@ -38,8 +37,7 @@ CURRENT = dict(DEFAULTS)
 
 
 def preference_path():
-    root = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(root) / "river-club" / "keys"
+    return state_dir() / "keys"
 
 
 def valid_key(key):

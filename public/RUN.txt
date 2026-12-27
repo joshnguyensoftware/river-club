@@ -3,6 +3,7 @@ River Club
 
 Copy this folder to another Linux or macOS machine. The live table needs
 Python 3.10 or newer and a UTF-8 terminal. No pip packages and no root.
+On Windows, use the installer on the download page instead.
 
 Run it from this folder:
 
@@ -21,9 +22,3 @@ game updates itself and continues.
 LAN play: every machine must run this same release. One player hosts, the
 others join with the invite shown in the lobby. Allow TCP port 47321 on the
 local network. The connection is not encrypted; use a trusted LAN.
-
-Windows can run solo plain mode only:
-
-    python3 river-club --plain
-
-The felt table and LAN play need a POSIX terminal.

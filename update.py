@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,18 @@ def latest_release(base):
     return version, digest, urljoin(base, name)
 
 
+def replace(source, target):
+    """Swap the new program in. Windows can briefly lock a file that was just used."""
+    for attempt in range(10):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.3)
+
+
 def install_release(target, payload, digest):
     if hashlib.sha256(payload).hexdigest() != digest:
         raise ValueError("Update checksum did not match.")
@@ -110,7 +123,7 @@ def install_release(target, payload, digest):
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporary, 0o755)
-        os.replace(temporary, target)
+        replace(temporary, target)
     except BaseException:
         try:
             os.unlink(temporary)
@@ -123,6 +136,8 @@ def restart(target, argv):
     os.environ["RIVER_CLUB_UPDATED"] = "1"
     command = [sys.executable, str(target), *argv]
     if os.name == "nt":
+        # Windows has no exec. Wait for the new copy, and leave Ctrl-C to it.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         raise SystemExit(subprocess.call(command))
     os.execv(sys.executable, command)
 

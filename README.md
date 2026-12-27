@@ -1,7 +1,8 @@
 # River Club
 
 No-limit Texas Hold'em in the terminal, solo or with 2–6 players on a LAN.
-Python 3.10+ only. No accounts, extra packages, or real money. The game can
+Runs on Windows, Linux and macOS. Python standard library only. No accounts,
+extra packages, or real money. The game can
 check a published release for updates when it starts. Play itself stays on
 your machine or local network.
 
@@ -21,16 +22,17 @@ checks the checksum, replaces the installed copy, and continues.
 The download page is a Grok Build app, deployed from the private `river-club`
 repository on Origin by a Grok cloud agent following [DEPLOY.md](DEPLOY.md).
 
-To release a change, raise `APP_VERSION` in `version.py`, push to Origin, ask
-the agent to deploy again, and press Publish. Anyone who can push to that
-repository or republish the app can change the program players run, so protect
-the account.
+To release a change, raise `APP_VERSION` in `version.py`, run the tests, build,
+refresh `public/` as described in DEPLOY.md, push to Origin, and ask the agent
+to publish. Auto-Publish is on for this app, so it goes live without another
+click. Anyone who can push to that repository or republish the app can change
+the program players run, so protect the account.
 
 Players on Linux or macOS with Python 3.10 or newer install with the command
 shown on the download page:
 
 ```sh
-curl -fsSL https://APP-HOST/get.sh | sh
+curl -fsSL https://river-club.apps.grok.bot/get.sh | sh
 river-club
 ```
 
@@ -42,8 +44,24 @@ prints the installed version.
 LAN players must be on the same release. A mismatched copy is told to update
 and join again.
 
-The felt table and LAN play use a POSIX terminal, so they run on Linux and
-macOS.
+## Windows
+
+Windows 10 and 11 (64-bit) players download `River-Club-Setup.cmd` from the
+page, or paste this into PowerShell:
+
+```powershell
+irm https://river-club.apps.grok.bot/get.ps1 | iex
+```
+
+It installs to `%LOCALAPPDATA%\Programs\RiverClub` without administrator
+rights, with its own copy of Python from python.org, adds Start menu and
+desktop shortcuts, and can be removed from Settings > Installed apps. Saved
+settings live in `%LOCALAPPDATA%\river-club`. Windows, Linux and macOS players
+can share a LAN table.
+
+The installer pins the Python version and checksums in `site/get.ps1`. The
+game updates itself, but that private Python only changes when those pins do
+and the player runs the installer again.
 
 ![River Club at a six-seat table](preview.png)
 

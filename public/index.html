@@ -125,6 +125,9 @@
     overflow-wrap: anywhere;
   }
   .button:hover { background: var(--gold); color: var(--navy); }
+  .button.primary { background: var(--mint); border-color: var(--mint); color: var(--navy); font-size: 1.15rem; }
+  .button.primary:hover { background: var(--gold); border-color: var(--gold); }
+  #installers > section + section { margin-top: 1.5rem; }
 
   .columns { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
   kbd {
@@ -190,12 +193,25 @@
     </a>
   </figure>
 
-  <section class="card install" aria-labelledby="install-title">
-    <h2 id="install-title"><span class="pip" aria-hidden="true">&#9824;</span>Install</h2>
-    <p>Open a terminal on Linux or macOS, paste this line and press Enter. Check the <a href="#requirements">requirements</a> first.</p>
+  <div id="installers">
+  <section class="card install" id="windows" aria-labelledby="windows-title">
+    <h2 id="windows-title"><span class="pip" aria-hidden="true">&#9824;</span>Install on Windows</h2>
+    <p><a class="button primary" href="River-Club-Setup.cmd" download>Download for Windows</a></p>
+    <p>Open the downloaded file. It sets everything up, including its own copy of Python, and adds River Club to your Start menu and desktop.</p>
+    <p class="note">The file is not code-signed, so your browser or Windows may warn about it. Choose <strong>Keep</strong>, then <strong>More info</strong> and <strong>Run anyway</strong> (or <strong>Run</strong>).</p>
+    <p>Or open PowerShell, paste this line and press Enter:</p>
+    <div class="command">
+      <pre><code id="windows-command">irm https://river-club.apps.grok.bot/get.ps1 | iex</code></pre>
+      <button type="button" class="copy" data-copy="windows-command" hidden>Copy</button>
+    </div>
+  </section>
+
+  <section class="card install" id="unix" aria-labelledby="install-title">
+    <h2 id="install-title"><span class="pip" aria-hidden="true">&#9827;</span>Install on Linux or macOS</h2>
+    <p>Open a terminal, paste this line and press Enter. Check the <a href="#requirements">requirements</a> first.</p>
     <div class="command">
       <pre><code id="install-command">curl -fsSL https://river-club.apps.grok.bot/get.sh | sh</code></pre>
-      <button type="button" id="copy" hidden>Copy</button>
+      <button type="button" class="copy" data-copy="install-command" hidden>Copy</button>
     </div>
     <p>Then start the game:</p>
     <pre><code>river-club</code></pre>
@@ -203,9 +219,10 @@
     <pre><code>~/.local/bin/river-club</code></pre>
     <p class="note">On Linux, the installer also adds River Club to your app launcher.</p>
   </section>
+  </div>
 
   <section class="card" aria-labelledby="manual-title">
-    <h2 id="manual-title"><span class="pip" aria-hidden="true">&#9827;</span>Manual download</h2>
+    <h2 id="manual-title"><span class="pip" aria-hidden="true">&#9827;</span>Manual download (Linux and macOS)</h2>
     <p>Prefer to do it by hand? Download the archive:</p>
     <p><a class="button" href="river-club.tar.gz" download>Download river-club.tar.gz</a></p>
     <p>Then, in the folder where you saved it, run:</p>
@@ -215,9 +232,9 @@
   <section class="card" id="requirements" aria-labelledby="requirements-title">
     <h2 id="requirements-title"><span class="pip" aria-hidden="true">&#9830;&#65038;</span>Requirements</h2>
     <ul>
-      <li><strong>Linux or macOS.</strong> Windows is not supported yet.</li>
-      <li><strong>Python 3.10 or newer.</strong> On a Mac, the Python that comes with Apple's developer tools can be older, so you may need to install one from <a href="https://www.python.org/downloads/">python.org</a>.</li>
-      <li><strong>A UTF-8 terminal</strong> at least 76&times;21 (76 columns wide, 21 rows tall).</li>
+      <li><strong>Windows 10 or 11</strong> (64-bit). Nothing else to install.</li>
+      <li><strong>Linux or macOS</strong> with <strong>Python 3.10 or newer</strong>. On a Mac, the Python that comes with Apple's developer tools can be older, so you may need to install one from <a href="https://www.python.org/downloads/">python.org</a>.</li>
+      <li><strong>A window at least 76&times;21</strong> (76 columns wide, 21 rows tall). Maximize it for the best table.</li>
     </ul>
   </section>
 
@@ -236,6 +253,7 @@
           <li>Everyone else presses <kbd>J</kbd> on the Play tab to join, and picks a player name.</li>
           <li>Press <kbd>T</kbd> to chat.</li>
         </ol>
+        <p class="note">Windows, Linux and macOS players can share a table. If Windows Firewall asks the first time you host, allow access on private networks.</p>
         <p class="note">LAN games use TCP port 47321. Traffic is <strong>not encrypted</strong>, so only play on a network you trust.</p>
       </div>
     </div>
@@ -266,38 +284,40 @@
 
 <footer>
   <div class="wrap">
-    <p>River Club version 1.0.0</p>
+    <p>River Club version 1.1.0</p>
     <p>No real money. No accounts.</p>
   </div>
 </footer>
 
 <script>
 (function () {
-  var button = document.getElementById("copy");
-  var command = document.getElementById("install-command");
-  button.hidden = false;
-
-  function select() {
-    var range = document.createRange();
-    range.selectNodeContents(command);
-    var selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+  // Show the visitor's own system first.
+  if (!/Windows/.test(navigator.userAgent)) {
+    document.getElementById("installers").appendChild(document.getElementById("windows"));
   }
 
-  function done(text) {
-    button.textContent = text;
-    setTimeout(function () { button.textContent = "Copy"; }, 2500);
-  }
+  Array.prototype.forEach.call(document.querySelectorAll("button.copy"), function (button) {
+    var command = document.getElementById(button.getAttribute("data-copy"));
+    button.hidden = false;
 
-  function fallback() {
-    select();
-    done("Press Ctrl/\u2318+C");
-  }
+    function done(text) {
+      button.textContent = text;
+      setTimeout(function () { button.textContent = "Copy"; }, 2500);
+    }
 
-  button.addEventListener("click", function () {
-    if (!navigator.clipboard) return fallback();
-    navigator.clipboard.writeText(command.textContent).then(function () { done("Copied!"); }, fallback);
+    function fallback() {
+      var range = document.createRange();
+      range.selectNodeContents(command);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      done("Press Ctrl/\u2318+C");
+    }
+
+    button.addEventListener("click", function () {
+      if (!navigator.clipboard) return fallback();
+      navigator.clipboard.writeText(command.textContent).then(function () { done("Copied!"); }, fallback);
+    });
   });
 })();
 </script>

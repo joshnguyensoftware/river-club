@@ -17,7 +17,7 @@ from update import allowed
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 MODULES = (
-    "__main__.py", "bots.py", "card_art.py", "cards.py", "cli.py", "engine.py",
+    "__main__.py", "bots.py", "card_art.py", "cards.py", "cli.py", "console.py", "engine.py",
     "felt.py", "keys.py", "lan.py", "lan_client.py", "lan_state.py", "lobby.py", "menu.py",
     "portraits.py", "room.py", "update.py", "version.py", "view.py",
 )
@@ -27,6 +27,7 @@ RUN = """River Club
 
 Copy this folder to another Linux or macOS machine. The live table needs
 Python 3.10 or newer and a UTF-8 terminal. No pip packages and no root.
+On Windows, use the installer on the download page instead.
 
 Run it from this folder:
 
@@ -45,12 +46,6 @@ game updates itself and continues.
 LAN play: every machine must run this same release. One player hosts, the
 others join with the invite shown in the lobby. Allow TCP port 47321 on the
 local network. The connection is not encrypted; use a trusted LAN.
-
-Windows can run solo plain mode only:
-
-    python3 river-club --plain
-
-The felt table and LAN play need a POSIX terminal.
 """
 
 INSTALL = """#!/bin/sh
@@ -160,11 +155,14 @@ def build(update_url=""):
 
 
 def write_page(publish, base, version):
-    """Add the download page and the one-command installer."""
-    for name in ("index.html", "get.sh"):
-        text = (ROOT / "site" / name).read_text(encoding="utf-8")
+    """Add the download page and the installers."""
+    for source, name, newline in (("index.html", "index.html", "\n"), ("get.sh", "get.sh", "\n"),
+                                  ("get.ps1", "get.ps1", "\n"),
+                                  ("setup.cmd", "River-Club-Setup.cmd", "\r\n")):
+        text = (ROOT / "site" / source).read_text(encoding="utf-8")
         text = text.replace("__BASE_URL__", base).replace("__VERSION__", version)
-        (publish / name).write_text(text, encoding="utf-8")
+        (publish / name).write_text(text, encoding="utf-8", newline=newline)
+    shutil.copy2(ROOT / "site" / "river-club.ico", publish / "river-club.ico")
     shutil.copy2(ROOT / "preview.png", publish / "preview.png")
 
 

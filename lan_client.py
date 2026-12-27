@@ -1,9 +1,8 @@
 """A player's view of a remote room. Input is always tied to a table revision."""
 
-import select
 import shutil
-import sys
 
+import console
 from lan import Stream, encode
 from lan_state import restore
 from lobby import lobby_frame
@@ -81,11 +80,11 @@ class Session:
     def key(self, term):
         """Refresh even while another player is deciding or someone joins."""
         while True:
-            ready, _, _ = select.select([self.sock, sys.stdin], [], [], 0.25)
-            if self.sock in ready:
+            incoming, typed = console.wait(self.sock, 0.25)
+            if incoming:
                 self.receive()
                 self.draw(term)
-            elif sys.stdin in ready:
-                return term.key() if term.live else input().strip()
+            elif typed:
+                return term.key() if term.live else console.read_line().strip()
             elif term.live and term.size != shutil.get_terminal_size():
                 self.draw(term)

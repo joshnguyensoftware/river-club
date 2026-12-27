@@ -8,10 +8,11 @@ database, no auth, no secrets, no server logic.
 - Visibility: **Public** (anyone with the link). The installer and the game
   fetch files with `curl` and Python: no browser, no cookies. Nothing may
   require sign-in or a JavaScript or bot challenge.
-- Build with the app's final public URL, which is stamped into the game so it
-  can update itself. Python 3.10+, standard library only:
+- The app is `https://river-club.apps.grok.bot`. Build with that URL, which is
+  stamped into the game so it can update itself. Python 3.10+, standard library
+  only:
 
-      python3 build_release.py --update-url https://APP-HOST
+      python3 build_release.py --update-url https://river-club.apps.grok.bot
 
 - Serve the contents of `dist/publish/` at the site root, byte for byte. Do not
   minify, rewrite, or rename anything. `river-club` has no extension and is
@@ -20,8 +21,8 @@ database, no auth, no secrets, no server logic.
 - Send `Cache-Control: no-cache` for `latest.json` and `river-club`, so the
   version file and the program never disagree.
 - Keep the page in `site/index.html` as it is.
-- If the public URL is not known until the first publish, say so. Publish once,
-  then rebuild with the real URL and publish again.
+- Serve `get.ps1` as `text/plain; charset=utf-8`, or `irm ... | iex` on Windows
+  receives bytes instead of a script.
 
 ## Layout in this repo
 
@@ -38,6 +39,9 @@ and sets the cache headers. After each build, refresh the copy:
 
 Check without signing in:
 
-    curl -fsS https://APP-HOST/latest.json
-    curl -fsS https://APP-HOST/river-club | sha256sum    # equals "sha256" above
-    curl -fsS https://APP-HOST/get.sh | grep APP-HOST
+    H=https://river-club.apps.grok.bot
+    curl -fsS $H/latest.json
+    curl -fsS $H/river-club | sha256sum        # equals "sha256" above
+    curl -fsS $H/get.sh | grep apps.grok.bot
+    curl -fsSI $H/get.ps1 | grep -i content-type    # text/plain
+    curl -fsSI $H/River-Club-Setup.cmd | grep -i content-disposition
