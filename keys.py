@@ -108,7 +108,7 @@ def help_text():
         (label("fold"), "Fold and skip to the result"),
         (label("raise"), "Bet or raise TO a total. Type a number, min, half, or pot."),
         (label("allin"), "Go all-in; confirm with Y"),
-        (label("chat"), "Send a LAN chat message"),
+        (label("chat"), "Open chat beside the table. Enter sends, Esc closes"),
         (label("history"), "Review this hand's action"),
         (label("help"), "See the rules and hand rankings"),
         (label("menu") + " or Esc", "Open the menu"),

@@ -71,6 +71,30 @@ class PosixKeyboard:
             return "unknown"
         return data.decode("ascii", "replace").strip().lower()
 
+    def read_text(self):
+        """One chat keystroke. Letters keep their case, and Space stays a space."""
+        data = os.read(self.fd, 1)
+        if data in (b"", b"\x04"):
+            raise EOFError
+        if data in (b"\r", b"\n"):
+            return "enter"
+        if data in (b"\x7f", b"\x08"):
+            return "backspace"
+        if data == b"\t":
+            return "tab"
+        if data == b"\x1b":
+            if not self.ready(0.03):
+                return "escape"
+            if os.read(self.fd, 1) not in (b"[", b"O"):
+                return "unknown"
+            while self.ready(0.02):
+                ch = os.read(self.fd, 1)
+                if not ch or b"@" <= ch <= b"~":
+                    return ARROWS.get(ch, "unknown")
+            return "unknown"
+        char = data.decode("ascii", "replace")
+        return char if char.isascii() and char.isprintable() else "unknown"
+
 
 class WindowsKeyboard:
     """The console already delivers single keys to msvcrt, so there is no mode to set."""
@@ -120,6 +144,33 @@ class WindowsKeyboard:
                     return ARROWS.get(ch.encode("ascii"), "unknown")
             return "unknown"
         return ch.strip().lower() if ch.isascii() else "unknown"
+
+    def read_text(self):
+        """One chat keystroke. Letters keep their case, and Space stays a space."""
+        ch = msvcrt.getwch()
+        if ch in ("\x00", "\xe0"):
+            return SCAN_CODES.get(msvcrt.getwch(), "unknown")
+        if ch == "\x03":
+            raise KeyboardInterrupt
+        if ch in ("\x04", "\x1a"):
+            raise EOFError
+        if ch in ("\r", "\n"):
+            return "enter"
+        if ch == "\x08":
+            return "backspace"
+        if ch == "\t":
+            return "tab"
+        if ch == "\x1b":
+            if not self.ready(0.03):
+                return "escape"
+            if msvcrt.getwch() not in ("[", "O"):
+                return "unknown"
+            while self.ready(0.02):
+                ch = msvcrt.getwch()
+                if "@" <= ch <= "~":
+                    return ARROWS.get(ch.encode("ascii"), "unknown")
+            return "unknown"
+        return ch if ch.isascii() and ch.isprintable() else "unknown"
 
 
 Keyboard = WindowsKeyboard if WINDOWS else PosixKeyboard

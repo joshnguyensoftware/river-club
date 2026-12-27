@@ -11,6 +11,7 @@ import time
 from textwrap import wrap
 
 import bots
+import chat
 import console
 from engine import Hand, Player, positions
 from felt import GOLD, INK, style
@@ -63,14 +64,31 @@ class Terminal:
         else:
             print("\n" + text.replace("·", "-"), flush=True)
 
-    def table(self, game, notice="", *, dealing=False):
+    def view_size(self, game):
+        """Table size. Chat takes a strip of the same screen, so the table shrinks to fit."""
         self.size = shutil.get_terminal_size()
-        view = View(*self.size, self.color, not self.live, self.detail)
+        if getattr(game, "chatting", False) and self.live:
+            _, cols, rows, _, _ = chat.layout(*self.size)
+            return cols, rows
+        return self.size
+
+    def present(self, game, frame, notice=""):
+        if getattr(game, "chatting", False) and self.live:
+            frame = chat.attach(frame, *self.size, self.color, game.chat,
+                                getattr(game, "chat_draft", ""), notice)
+        self.draw(frame)
+
+    def table(self, game, notice="", *, dealing=False):
+        cols, rows = self.view_size(game)
+        view = View(cols, rows, self.color, not self.live, self.detail)
         hand = game.hand
         if hand is not None and hasattr(game, "chat"):
             hand.chat = game.chat
             hand.table_name = getattr(game, "table", "")
-        self.draw(view.table(hand, game.number, game.wins, notice, dealing=dealing))
+        self.present(game, view.table(hand, game.number, game.wins, notice, dealing=dealing), notice)
+
+    def text_key(self):
+        return self.keyboard.read_text()
 
     def show_menu(self, game, settings, detail, notice):
         self.size = shutil.get_terminal_size()
@@ -279,16 +297,49 @@ def ask(term, title, lines, prompt):
 
 
 def send_chat(term, game, value):
-    text = value.strip() if value else ask(
-        term, "LAN CHAT",
-        ["Type a message for everyone at this table.", "1-80 plain characters."],
-        "Chat message: ")
+    text = value.strip()
     if not text:
         return
     if not valid_chat(text):
         game.notice = "Chat can use 1-80 plain characters."
         return
     game.send("chat", text=text)
+
+
+def open_chat(term, game, value=""):
+    """Type in a panel beside the table. The table stays on screen."""
+    if value or not term.live:
+        if not value:
+            value = term.line("Chat message: ", lower=False)
+        send_chat(term, game, value)
+        return
+    game.chatting = True
+    game.chat_draft = ""
+    try:
+        while True:
+            game.draw(term)
+            incoming, typed = console.wait(game.sock, 0.25)
+            if incoming:
+                game.receive()
+                continue
+            if term.size != shutil.get_terminal_size():
+                continue
+            if not typed:
+                continue
+            key = term.text_key()
+            if key == "escape":
+                return
+            if key == "enter":
+                send_chat(term, game, game.chat_draft)
+                game.chat_draft = ""
+                continue
+            if key == "backspace":
+                game.chat_draft = game.chat_draft[:-1]
+            elif len(key) == 1 and len(game.chat_draft) < 80:
+                game.chat_draft += key
+    finally:
+        game.chatting = False
+        game.chat_draft = ""
 
 
 def lan_table(term, game):
@@ -302,7 +353,7 @@ def lan_table(term, game):
         if action_for(key) == "quit" or key == "quit":
             return
         if action_for(key) == "chat" or key == "chat":
-            send_chat(term, game, value)
+            open_chat(term, game, value)
             game.draw(term)
             continue
         h = game.hand

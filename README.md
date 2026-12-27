@@ -99,8 +99,10 @@ one on the host's screen:
 ./poker --join 192.168.1.20:47321/123456 --name Hana
 ```
 
-Press `T` in the lobby or at the table to chat. Everyone at that table sees
-the message. Chat does not use a turn and does not change whose turn it is.
+Press `T` in the lobby or at the table to open chat beside the table. The
+table stays on screen while you type. `Enter` sends, and `Esc` closes the
+panel. Everyone at that table sees the message. Chat does not use a turn
+and does not change whose turn it is.
 
 The host deals and validates all actions. The deck and other players' hidden
 cards are never sent to your client. The host process knows the full deal;
@@ -154,7 +156,7 @@ Press a single key when it's your turn:
 | `H` | Review the current hand, including best five cards at showdown |
 | `M` or `Esc` | Open the menu (pauses solo play only) |
 | `S` | Open settings directly |
-| `T` | Chat with the other players in a LAN game |
+| `T` | Open chat beside the table. `Enter` sends, `Esc` closes |
 | `?` | See the rules and hand rankings |
 | `Q` | Quit |
 

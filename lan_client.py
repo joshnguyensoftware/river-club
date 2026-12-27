@@ -20,6 +20,8 @@ class Session:
         self.table = ""
         self.chat = []
         self.chat_rev = 0
+        self.chatting = False
+        self.chat_draft = ""
 
     def update(self, packet):
         if packet.get("type") == "error":
@@ -70,10 +72,10 @@ class Session:
         if self.hand is not None:
             term.table(self, self.notice)
         else:
-            term.size = shutil.get_terminal_size()
-            term.draw(lobby_frame(term.size, term.color, term.detail, self.names, self.seat,
-                                  self.invite, self.stack, self.level, self.notice, not term.live,
-                                  self.table, self.chat))
+            size = term.view_size(self)
+            term.present(self, lobby_frame(size, term.color, term.detail, self.names, self.seat,
+                                           self.invite, self.stack, self.level, self.notice, not term.live,
+                                           self.table, self.chat), self.notice)
         if not term.live:
             print("> ", end="", flush=True)
 

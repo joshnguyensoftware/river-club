@@ -41,6 +41,14 @@ class WindowsKeyTests(unittest.TestCase):
         ):
             self.assertEqual(self.read(typed), expected, repr(typed))
 
+    def test_chat_typing_keeps_case_and_spaces(self):
+        keys = FakeKeys("Hi there\r\x08")
+        with patch.object(console, "msvcrt", keys, create=True), \
+                patch.object(console, "enable_ansi", return_value=None):
+            keyboard = console.WindowsKeyboard()
+            typed = [keyboard.read_text() for _ in range(len("Hi there") + 2)]
+        self.assertEqual(typed, list("Hi there") + ["enter", "backspace"])
+
     def test_interrupt_and_end_of_input(self):
         with self.assertRaises(KeyboardInterrupt):
             self.read("\x03")

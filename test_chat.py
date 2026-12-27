@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import chat
 from keys import DEFAULTS, action_for, load, save, use
 from lan import Dealer, connect
 from lan_client import Session
@@ -52,6 +53,25 @@ class ChatTests(unittest.TestCase):
             self.assertIn("Guest: Nice hand", frame)
             self.assertIn("YOUR CHIPS", frame)
             self.assertIn("TURN", frame)
+            for size in ((80, 24), (128, 40)):
+                host.chatting = True
+                host.chat_draft = "Nice one"
+                place, cols, rows, _, _ = chat.layout(*size)
+                shown = chat.attach(
+                    View(cols, rows, False).table(host.hand, host.number, host.wins),
+                    *size, False, host.chat, host.chat_draft)
+                lines = shown.splitlines()
+                self.assertLess(len(lines), size[1])
+                self.assertLessEqual(max(map(width, lines)), size[0])
+                self.assertIn("YOUR CHIPS", shown)
+                self.assertIn("Guest: Nice hand", shown)
+                self.assertIn("Nice one", shown)
+                self.assertIn("CHAT", shown)
+                if size[0] >= 127:
+                    self.assertEqual(place, "side")
+                    row = next(line for line in lines if "CHAT" in line)
+                    self.assertIn("YOUR CHIPS", shown)
+                    self.assertGreater(row.index("CHAT"), 40)
 
     def test_custom_keys_save_and_change_the_action(self):
         tmp = tempfile.TemporaryDirectory()
