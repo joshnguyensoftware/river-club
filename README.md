@@ -19,20 +19,24 @@ Players install River Club once. After that, starting the game checks the
 published release. If a newer version is available, River Club downloads it,
 checks the checksum, replaces the installed copy, and continues.
 
-The download page is a Grok Build app, deployed from the private `river-club`
-repository on Origin by a Grok cloud agent following [DEPLOY.md](DEPLOY.md).
+The download page is GitHub Pages from the public `river-club` repository on
+[joshnguyensoftware](https://github.com/joshnguyensoftware), following
+[DEPLOY.md](DEPLOY.md).
 
 To release a change, raise `APP_VERSION` in `version.py`, run the tests, build,
-refresh `public/` as described in DEPLOY.md, push to Origin, and ask the agent
-to publish. Auto-Publish is on for this app, so it goes live without another
-click. Anyone who can push to that repository or republish the app can change
-the program players run, so protect the account.
+refresh `public/` as described in DEPLOY.md, and push. GitHub Pages serves
+`https://joshnguyensoftware.github.io/river-club`. Anyone who can push to that
+repository can change the program players run, so protect the account.
+
+Copies installed from 1.2.0 still check `https://river-club.apps.grok.bot`.
+Keep that Grok Build app publishing the same `public/` files until those
+copies have updated to 1.2.1, which then checks GitHub Pages.
 
 Players on Linux or macOS with Python 3.10 or newer install with the command
 shown on the download page:
 
 ```sh
-curl -fsSL https://river-club.apps.grok.bot/get.sh | sh
+curl -fsSL https://joshnguyensoftware.github.io/river-club/get.sh | sh
 river-club
 ```
 
@@ -50,7 +54,7 @@ Windows 10 and 11 (64-bit) players download `River-Club-Setup.cmd` from the
 page, or paste this into PowerShell:
 
 ```powershell
-irm https://river-club.apps.grok.bot/get.ps1 | iex
+irm https://joshnguyensoftware.github.io/river-club/get.ps1 | iex
 ```
 
 It installs to `%LOCALAPPDATA%\Programs\RiverClub` without administrator

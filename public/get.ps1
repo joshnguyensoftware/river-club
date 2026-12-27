@@ -1,4 +1,4 @@
-# River Club for Windows:  irm https://river-club.apps.grok.bot/get.ps1 | iex
+# River Club for Windows:  irm https://joshnguyensoftware.github.io/river-club/get.ps1 | iex
 # Installs for the current user, without administrator rights. Brings its own
 # private copy of Python, so nothing else has to be installed first.
 
@@ -8,7 +8,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'  # the progress bar makes downloads crawl
 
-    $base = 'https://river-club.apps.grok.bot'
+    $base = 'https://joshnguyensoftware.github.io/river-club'
     $pythonVersion = '3.14.11'
     # SHA-256 of python.org's embeddable packages for that version.
     $pythonHashes = @{
