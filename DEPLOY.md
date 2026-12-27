@@ -23,6 +23,13 @@ database, no auth, no secrets, no server logic.
 - If the public URL is not known until the first publish, say so. Publish once,
   then rebuild with the real URL and publish again.
 
+## Layout in this repo
+
+`public/` is a committed copy of `dist/publish/`, and `vercel.json` serves it
+and sets the cache headers. After each build, refresh the copy:
+
+    rm -rf public && cp -r dist/publish public
+
 ## Before publishing
 
     python3 -W error::ResourceWarning -m unittest
