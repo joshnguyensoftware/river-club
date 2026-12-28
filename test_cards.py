@@ -2,7 +2,7 @@ import unittest
 from itertools import combinations
 from random import Random
 
-from cards import DECK, describe, evaluate
+from cards import DECK, best_five, describe, evaluate
 
 
 def score(hand):
@@ -75,6 +75,16 @@ class CardTests(unittest.TestCase):
                 hand = rng.sample(DECK, size)
                 expected = max(map(evaluate, combinations(hand, 5)))
                 self.assertEqual(evaluate(hand), expected, hand)
+
+    def test_best_five_picks_the_scoring_cards(self):
+        score, five = best_five("As Kd Jc 8s 6h 3c 2d".split())
+        self.assertEqual(score, evaluate("As Kd Jc 8s 6h 3c 2d".split()))
+        self.assertEqual(five, ["As", "Kd", "Jc", "8s", "6h"])
+        score, five = best_five("Ah Kh 9h 8h 7h 6s 5s".split())
+        self.assertEqual(describe(score), "Flush, ace high")
+        self.assertEqual(five, ["Ah", "Kh", "9h", "8h", "7h"])
+        with self.assertRaises(ValueError):
+            best_five(["As", "Kd"])
 
     def test_invalid_hands(self):
         for hand in ["As Kd Qh Jc", "As Kd Qh Jc Ts 9d 8h 7c", "As As Kd Qh Jc",

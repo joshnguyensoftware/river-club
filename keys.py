@@ -110,6 +110,7 @@ def help_text():
         (label("allin"), "Go all-in; confirm with Y"),
         (label("chat"), "Open chat beside the table. Enter sends, Esc closes"),
         (label("history"), "Review this hand's action"),
+        ("V", "Hold to show your best five cards"),
         (label("help"), "See the rules and hand rankings"),
         (label("menu") + " or Esc", "Open the menu"),
         (label("settings"), "Open settings"),

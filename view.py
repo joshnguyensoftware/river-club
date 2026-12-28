@@ -4,7 +4,7 @@ import re
 from textwrap import wrap
 
 from card_art import draw_back, draw_card
-from cards import describe, evaluate
+from cards import best_five, describe, evaluate
 from felt import Canvas, CORAL, GOLD, INK, MINT, MUTED, PANEL, TEXT
 from keys import label
 from portraits import ACCENTS, portrait
@@ -95,8 +95,22 @@ def odds(hand):
     return f"Pot odds {call / (eligible + call):.0%}"
 
 
+def ranking_cards(hand):
+    """Best five cards for the hero, or the cards available so far."""
+    hero = hand.players[0]
+    if not hero.hole:
+        return [], "Out of chips"
+    cards = list(hero.hole) + list(hand.board)
+    if len(cards) >= 5:
+        score, five = best_five(cards)
+        ranking = "Folded this hand" if hero.folded else describe(score)
+        return five, ranking
+    ranking = "Folded this hand" if hero.folded else hero_hand(hand)
+    return cards, ranking
+
+
 def help_keys():
-    return f"[{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
+    return f"[V] Hand   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
 
 
 def menu_keys(hand=None):
@@ -149,15 +163,15 @@ class View:
     def face(self, card):
         return card if self.plain else card[0] + SUITS[card[1]]
 
-    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None):
+    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None, rankings=False):
         if not self.full:
-            return self.compact(hand, number, wins, notice)
+            return self.compact(hand, number, wins, notice, rankings=rankings)
         w, h = min(156, self.columns - 2), min(48, self.rows - 1)
         table = Table(w, h, self.color, hand, self.detail)
-        frame = table.draw(number, wins, notice, dealing, dialog)
+        frame = table.draw(number, wins, notice, dealing, dialog, rankings)
         return centered_frame(frame, self.columns, self.rows, w, h)
 
-    def compact(self, hand, number, wins, notice):
+    def compact(self, hand, number, wins, notice, rankings=False):
         def cards(items):
             return " ".join(map(self.face, items))
 
@@ -185,6 +199,10 @@ class View:
         moves = "   ".join(text for text, _ in choices(hand))
         for item in getattr(hand, "chat", ())[-2:]:
             lines.append(f"{item['name']}: {item['text']}")
+        if rankings:
+            five, ranking = ranking_cards(hand)
+            shown = cards(five) if five else "-"
+            lines.append(f"BEST FIVE   {shown}   {ranking}")
         lines.extend([notice, moves or (waiting(hand) if lan else ""),
                       help_keys() if self.plain else menu_keys(hand)])
         out = "\n".join(filter(None, lines))
@@ -214,7 +232,7 @@ class Table:
         latest = self.hero_y - self.ch - 1
         self.board_y = (earliest + latest) // 2
 
-    def draw(self, number, wins, notice, dealing=False, dialog=None):
+    def draw(self, number, wins, notice, dealing=False, dialog=None, rankings=False):
         c, hand = self.c, self.hand
         c.table(self.top + self.seat_h // 2, self.hero_y + self.ch // 2, self.seat_w // 3, self.detail)
         c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
@@ -240,6 +258,8 @@ class Table:
         self.controls(notice)
         if dialog:
             self.dialog(*dialog)
+        elif rankings:
+            self.rankings()
         return c.render()
 
     def dialog(self, title, lines, footer):
@@ -251,6 +271,25 @@ class Table:
         for j, text in enumerate(lines):
             c.write(x + 2, y + 3 + j, text, TEXT)
         c.center(y + h - 2, footer, MINT, bold=True)
+
+    def rankings(self):
+        c, hand = self.c, self.hand
+        five, ranking = ranking_cards(hand)
+        cw, ch, gap = 7, 4, 1
+        count = max(1, len(five))
+        inner = count * cw + (count - 1) * gap
+        w, h = min(self.w - 2, max(36, inner + 6)), ch + 6
+        x, y = (self.w - w) // 2, (self.h - h) // 2
+        c.box(x, y, w, h, GOLD, PANEL)
+        c.write(x + 2, y + 1, "BEST FIVE", GOLD, bold=True)
+        left = x + (w - inner) // 2
+        if five:
+            for i, card in enumerate(five):
+                draw_card(c, left + i * (cw + gap), y + 2, card, cw, ch, detail=self.detail)
+        else:
+            c.center(y + 3, "No cards yet", MUTED)
+        c.center(y + h - 3, ranking[: w - 4], TEXT, bold=True)
+        c.center(y + h - 2, "Hold V", MUTED)
 
     def board(self, dealing):
         c, hand = self.c, self.hand
