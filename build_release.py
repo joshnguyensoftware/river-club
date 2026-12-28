@@ -17,7 +17,7 @@ from update import allowed
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 MODULES = (
-    "__main__.py", "bots.py", "card_art.py", "cards.py", "chat.py", "cli.py", "console.py", "engine.py",
+    "__main__.py", "bot_lines.py", "bots.py", "card_art.py", "cards.py", "chat.py", "cli.py", "console.py", "engine.py",
     "felt.py", "keys.py", "lan.py", "lan_client.py", "lan_state.py", "lobby.py", "menu.py",
     "portraits.py", "room.py", "update.py", "version.py", "view.py",
 )

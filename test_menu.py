@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from cli import Game
 from menu import LEVELS, blinds_frame, load_detail, menu_frame, open_blinds, open_menu, preference_path
+from menu import LEVELS, LOGO, load_detail, load_solo_chat, menu_frame, open_menu, preference_path
 from view import View, width
 
 
@@ -58,12 +59,58 @@ class MenuTests(unittest.TestCase):
         self.assertIs(self.game.hand, h)
         self.assertEqual(before, (h.actor, h.pot, h.players[0].hole, h.deck, self.game.rng.getstate()))
 
+    def test_solo_chat_can_be_previewed_cancelled_and_saved(self):
+        self.assertTrue(self.game.chat_enabled)
+        for size in ((60, 18), (76, 21), (128, 40)):
+            self.assertIn("[T] Solo chat: On", menu_frame(size, False, self.game, True, "high"))
+            frame = menu_frame(size, False, self.game, True, "high", chat_enabled=False)
+            self.assertIn("[T] Solo chat: Off", frame)
+
+        self.term.key.side_effect = ["s", "t", "escape", ""]
+        self.assertTrue(open_menu(self.term, self.game))
+        self.assertFalse(self.term.show_menu.call_args_list[-2].kwargs["chat_enabled"])
+        self.assertTrue(self.game.chat_enabled)
+        self.assertTrue(load_solo_chat())
+
+        self.game.deal()
+        self.term.key.side_effect = ["t", ""]
+        self.assertTrue(open_menu(self.term, self.game, settings=True))
+        self.assertFalse(self.game.chat_enabled)
+        restarted = Game(SimpleNamespace(bots=1, stack=1000, level=8), random.Random(11))
+        self.assertFalse(restarted.chat_enabled)
+        self.term.key.side_effect = ["s", "t", "", ""]
+        self.assertTrue(open_menu(self.term, restarted))
+        self.assertTrue(load_solo_chat())
+
+    def test_lan_settings_leave_solo_chat_alone(self):
+        self.game.deal()
+        session = SimpleNamespace(hand=self.game.hand, players=self.game.players, number=1)
+        self.assertNotIn("Solo chat", menu_frame((80, 24), False, session, True, "high"))
+        self.term.key.side_effect = ["t", ""]
+        with patch("menu.save_solo_chat") as save:
+            self.assertTrue(open_menu(self.term, session, settings=True))
+            save.assert_not_called()
+
     def test_unwritable_state_keeps_session_playable(self):
-        self.term.key.side_effect = ["tab", "right", "", ""]
+        self.term.key.side_effect = ["tab", "right", "t", "", ""]
         with patch("menu.save_detail", side_effect=PermissionError):
             self.assertTrue(open_menu(self.term, self.game))
         self.assertIn("session only", self.term.show_menu.call_args.args[-1])
         self.assertEqual(self.term.detail, "low")
+        self.assertFalse(self.game.chat_enabled)
+        self.assertTrue(load_solo_chat())
+
+    def test_title_letters_share_the_same_height(self):
+        self.assertEqual({len(line) for line in LOGO}, {56})
+        # The V sits between I and E. Its point must reach the same baseline
+        # as the neighbouring full-height letters.
+        v_rows = [line[10:15] for line in LOGO]
+        self.assertEqual(v_rows, ["█   █", " █ █ ", "  █  "])
+        self.assertEqual(LOGO[2][7], "█")
+        self.assertEqual(LOGO[2][17], "█")
+        frame = menu_frame((110, 32), False, self.game, False, "high")
+        for line in LOGO:
+            self.assertIn(line, frame)
 
     def test_blinds_setup_can_change_start_increase_and_growth(self):
         self.term.draw = Mock()

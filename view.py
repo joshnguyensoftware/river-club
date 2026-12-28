@@ -12,6 +12,18 @@ from portraits import ACCENTS, portrait
 
 ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 SUITS = dict(zip("cdhs", "♣♦♥♠"))
+RANKING_CHART = (
+    ("Royal flush", ("As", "Ks", "Qs", "Js", "Ts"), "1 in 30,940"),
+    ("Straight flush", ("9h", "8h", "7h", "6h", "5h"), "1 in 3,591"),
+    ("Four of a kind", ("7c", "7d", "7h", "7s", "Kd"), "1 in 595"),
+    ("Full house", ("Qs", "Qh", "Qd", "8c", "8s"), "1 in 38.5"),
+    ("Flush", ("Ac", "Jc", "7c", "6c", "2c"), "1 in 33"),
+    ("Straight", ("8d", "7h", "6c", "5s", "4d"), "1 in 21.6"),
+    ("Three of a kind", ("9s", "9h", "9d", "Qc", "4h"), "1 in 20.7"),
+    ("Two pair", ("Jd", "Js", "4h", "4d", "As"), "1 in 4.3"),
+    ("One pair", ("Ts", "Td", "Kh", "7s", "3d"), "1 in 2.3"),
+    ("High card", ("Ah", "Qd", "9s", "6c", "3h"), "1 in 5.7"),
+)
 
 
 def width(text):
@@ -95,13 +107,31 @@ def odds(hand):
     return f"Pot odds {call / (eligible + call):.0%}"
 
 
+def ranking_lines(face):
+    """Plain chart of every Hold'em hand, strongest first."""
+    lines = ["POKER HAND RANKINGS",
+             "Best to worst · chance of making each hand by the river", ""]
+    for rank, (name, cards, odds_text) in enumerate(RANKING_CHART, 1):
+        shown = " ".join(face(card) for card in cards)
+        lines.append(f"{rank:>2}  {name:<15}  {shown:<19}  {odds_text}")
+    lines += ["", "Suits never break ties · matching hands split the pot",
+              "Keep V held · release to close"]
+    return lines
+
+
 def help_keys():
-    return f"[{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
+    return f"[V] Hand   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
 
 
-def menu_keys(hand=None):
-    chat = f"[{label('chat')}] Chat   " if hand is not None and getattr(hand, "lan", False) else ""
-    return f"{chat}[{label('menu')}] Menu   {help_keys()}"
+def menu_keys(hand=None, *, plain=False, short=False):
+    keys = []
+    if getattr(hand, "lan", False) or getattr(hand, "chat", None) is not None:
+        keys.append(f"[{label('chat')}] Chat")
+    if not plain:
+        keys.append(f"[{label('menu')}] Menu")
+    if short:
+        return " ".join([*keys, f"[{label('history')}] Log", f"[{label('quit')}] Quit"])
+    return "   ".join([*keys, help_keys()])
 
 
 def hero_stack(hand):
@@ -149,15 +179,19 @@ class View:
     def face(self, card):
         return card if self.plain else card[0] + SUITS[card[1]]
 
-    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None):
+    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None, rankings=False):
         if not self.full:
-            return self.compact(hand, number, wins, notice)
+            return self.compact(hand, number, wins, notice, rankings=rankings)
         w, h = min(156, self.columns - 2), min(48, self.rows - 1)
         table = Table(w, h, self.color, hand, self.detail)
-        frame = table.draw(number, wins, notice, dealing, dialog)
+        frame = table.draw(number, wins, notice, dealing, dialog, rankings)
         return centered_frame(frame, self.columns, self.rows, w, h)
 
-    def compact(self, hand, number, wins, notice):
+    def compact(self, hand, number, wins, notice, rankings=False):
+        if rankings:
+            lines = "\n".join(ranking_lines(self.face))
+            return lines.replace("·", "-") if self.plain else lines
+
         def cards(items):
             return " ".join(map(self.face, items))
 
@@ -183,10 +217,22 @@ class View:
         if hand.done:
             lines += [f"This hand {hand.payouts[0] - hero.paid:+}  Pots won {wins}", *hand.results, finish(hand)]
         moves = "   ".join(text for text, _ in choices(hand))
-        for item in getattr(hand, "chat", ())[-2:]:
-            lines.append(f"{item['name']}: {item['text']}")
-        lines.extend([notice, moves or (waiting(hand) if lan else ""),
-                      help_keys() if self.plain else menu_keys(hand)])
+        footer = [notice, moves or (waiting(hand) if lan else ""),
+                  menu_keys(hand, plain=self.plain)]
+        # When chat opens below the table, leave room for the controls.
+        if not self.plain and len(lines) + len(footer) >= self.rows:
+            header = "   ".join(lines[:2])
+            if len(header) <= self.columns:
+                lines[:2] = [header]
+        room = 2 if self.plain else self.rows - 1 - sum(map(bool, lines + footer))
+        if room > 0:
+            for item in (getattr(hand, "chat", None) or ())[-min(room, 2):]:
+                message = f"{item['name']}: {item['text']}"
+                if self.plain:
+                    lines.extend(wrap(message, max(1, self.columns)))
+                else:
+                    lines.append(message[:self.columns])
+        lines.extend(footer)
         out = "\n".join(filter(None, lines))
         return out.replace("·", "-") if self.plain else out
 
@@ -201,20 +247,28 @@ class Table:
         # five-card board that still leaves room for the seats on either rail.
         self.button_h = 3 if h >= 28 else 1
         self.buttons_y = h - self.button_h - 1 - int(h >= 32)
-        self.news_y = self.buttons_y - 1 - int(h >= 34)
+        self.news_y = self.buttons_y - 1
         self.cw, self.ch = card_size(w, h)
         self.hero_w = max(9, self.cw)
-        self.hero_y = self.news_y - self.ch - 1
         self.gap = 2 if w >= 108 else 1
         self.board_w = 5 * self.cw + 4 * self.gap
         self.seat_w = min(26, (w - self.board_w) // 2 - 1)
         self.seat_h = 6 if h >= 28 and self.seat_w >= 22 else 4
         self.top = 2 if h >= 29 else 1
         earliest = self.top + self.seat_h + 2
+        # Keep the board, the hero's bet and both hole cards clear of chat.
+        # Spend the first spare row above the message and the next below it.
+        has_chat = getattr(hand, "chat", None) is not None
+        first_free = earliest + 2 * self.ch + 1
+        padding = self.news_y - 1 - first_free if has_chat else 0
+        if h >= 34 and (not has_chat or padding >= 3):
+            self.news_y -= 1
+        self.chat_y = self.news_y - 1 - int(padding >= 2)
+        self.hero_y = self.chat_y - self.ch - int(padding >= 1)
         latest = self.hero_y - self.ch - 1
         self.board_y = (earliest + latest) // 2
 
-    def draw(self, number, wins, notice, dealing=False, dialog=None):
+    def draw(self, number, wins, notice, dealing=False, dialog=None, rankings=False):
         c, hand = self.c, self.hand
         c.table(self.top + self.seat_h // 2, self.hero_y + self.ch // 2, self.seat_w // 3, self.detail)
         c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
@@ -240,6 +294,8 @@ class Table:
         self.controls(notice)
         if dialog:
             self.dialog(*dialog)
+        elif rankings:
+            self.rankings()
         return c.render()
 
     def dialog(self, title, lines, footer):
@@ -251,6 +307,58 @@ class Table:
         for j, text in enumerate(lines):
             c.write(x + 2, y + 3 + j, text, TEXT)
         c.center(y + h - 2, footer, MINT, bold=True)
+
+    def rankings(self):
+        c = self.c
+        step = 2 if self.h >= 30 else 1
+        content_h = 3 + len(RANKING_CHART) * step + 3
+        box_w, box_h = min(self.w - 2, 88), content_h + 2
+        box_x, box_y = (self.w - box_w) // 2, (self.h - box_h) // 2
+        c.box(box_x, box_y, box_w, box_h, GOLD, PANEL)
+
+        row_w = min(box_w - 4, 84)
+        row_x = box_x + (box_w - row_w) // 2
+        top = box_y + 1
+        c.center(top, "♠  POKER HAND RANKINGS  ♠", GOLD, bold=True, x=box_x, w=box_w)
+        c.center(top + 1, "Best to worst  ·  chance of making each hand by the river",
+                 MUTED, x=box_x, w=box_w)
+        c.write(row_x, top + 2, "─" * row_w, 0x36596C)
+
+        y = top + 3
+        for rank, (name, cards, odds_text) in enumerate(RANKING_CHART, 1):
+            self.ranking_row(row_x, row_w, y, rank, name, cards, odds_text, tiled=step > 1)
+            y += step
+
+        c.write(row_x, y, "─" * row_w, 0x36596C)
+        c.center(y + 1, "Suits never break ties  ·  matching hands split the pot",
+                 MUTED, x=box_x, w=box_w)
+        c.center(y + 2, "Keep V held  ·  release to close", GOLD, bold=True, x=box_x, w=box_w)
+
+    def ranking_row(self, x, w, y, rank, name, cards, odds_text, *, tiled):
+        c = self.c
+        bg = 0x172E40
+        c.fill(x, y, w, 1, bg)
+        if tiled:
+            c.write(x + 2, y, f"{rank:>2} ", TEXT, 0x285C6B if c.color else bg, True)
+        else:
+            c.write(x + 2, y, f"{rank:>2} ", MINT, bg, True)
+        c.write(x + 7, y, name, TEXT, bg, True)
+
+        cards_x = x + w - 38
+        for i, card in enumerate(cards):
+            rank_text = "10" if card[0] == "T" else card[0]
+            face = (f" {rank_text}{SUITS[card[1]]} " if len(rank_text) == 1
+                    else f"{rank_text}{SUITS[card[1]]} ")
+            red = card[1] in "dh"
+            if not c.color:
+                ink = TEXT
+            elif tiled:
+                ink = 0xBE1841 if red else 0x132743
+            else:
+                ink = CORAL if red else TEXT
+            c.write(cards_x + i * 5, y, face, ink,
+                    0xFFFCF1 if c.color and tiled else bg, True)
+        c.write(x + w - 13, y, odds_text, MUTED, bg)
 
     def board(self, dealing):
         c, hand = self.c, self.hand
@@ -393,11 +501,11 @@ class Table:
     def controls(self, notice):
         c, hand = self.c, self.hand
         chat = getattr(hand, "chat", ())
+        if chat:
+            last = chat[-1]
+            c.center(self.chat_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         if notice:
             c.center(self.news_y, notice, CORAL, bold=True)
-        elif chat:
-            last = chat[-1]
-            c.center(self.news_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         elif hand.done:
             more = len(hand.results) - 1
             extra = f"   ·   {more} side pot{'s' if more > 1 else ''} [H]" if more else ""
@@ -432,7 +540,7 @@ class Table:
             c.write(0, self.h - 1, summary, GOLD, bold=True)
             keys = menu_keys(hand)
             if self.w <= len(summary) + len(keys):
-                keys = f"[{label('menu')}] Menu  [{label('history')}] Log  [{label('quit')}] Quit"
+                keys = menu_keys(hand, short=True)
             c.write(max(0, self.w - len(keys)), self.h - 1, keys[-self.w:], MUTED)
         else:
             c.center(self.h - 1, menu_keys(hand), MUTED)

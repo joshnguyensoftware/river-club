@@ -1,13 +1,16 @@
 import random
 import re
 import unittest
+from unittest.mock import patch
 
+import chat
+import keys
 from cli import NAMES
 from card_art import draw_card
 from cards import DECK
 from engine import Hand, Player, positions
 from felt import Canvas
-from view import View, width
+from view import RANKING_CHART, View, width
 
 
 def deal(stacks):
@@ -16,6 +19,48 @@ def deal(stacks):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_chat_spacing_prioritizes_the_gap_below_the_cards(self):
+        hand = deal([1000] * 6)
+        hand.chat = [{"name": "Nova", "text": "Good luck!"}]
+        for cols, rows in ((80, 24), (101, 36), (128, 40)):
+            with self.subTest(size=(cols, rows)):
+                lines = View(cols, rows, False).table(hand, 1, 0, "Try again").splitlines()
+                message = next(i for i, line in enumerate(lines) if "Nova: Good luck!" in line)
+                self.assertFalse(lines[message - 1].strip())
+                if rows >= 36:
+                    self.assertFalse(lines[message + 1].strip())
+                self.assertIn("Try again", lines[message + (2 if rows >= 36 else 1)])
+
+    def test_local_chat_shortcut_and_preview_follow_settings(self):
+        hand = deal([1000] * 6)
+        for view in (View(76, 21, False), View(72, 20, False), View(80, 24, plain=True)):
+            with self.subTest(columns=view.columns), patch.dict(keys.CURRENT, chat="x"):
+                hand.chat = []
+                self.assertIn("[X] Chat", view.table(hand, 1, 0))
+                hand.chat.append({"name": "Nova", "text": "Good luck!"})
+                frame = view.table(hand, 1, 0, "Try again")
+                self.assertIn("Nova: Good luck!", frame)
+                self.assertIn("Try again", frame)
+                hand.chat = None
+                self.assertNotIn("Chat", view.table(hand, 1, 0))
+
+    def test_chat_leaves_room_for_results_and_controls(self):
+        hand = deal([1000] * 6)
+        while hand.actor is not None:
+            hand.act("fold")
+        hand.advance()
+        hand.chat = [{"name": "You", "text": "a" * 80}, {"name": "Nova", "text": "Well played!"}]
+        self.check_table(hand)
+        for size in ((76, 21), (80, 24), (128, 40)):
+            _, cols, rows, _, _ = chat.layout(*size)
+            frame = View(cols, rows, False).table(hand, 1, 0)
+            shown = chat.attach(frame, *size, False, hand.chat, "Thanks")
+            self.assertIn(hand.results[0], shown)
+            self.assertIn("[Enter] Next hand", shown)
+            self.assertIn("Nova: Well played!", shown)
+            self.assertLess(len(shown.splitlines()), size[1])
+            self.assertLessEqual(max(map(width, shown.splitlines())), size[0])
+
     def test_resizing_changes_card_size_without_changing_the_deal(self):
         hand = deal([1000] * 6)
         hero = hand.players[0].hole[:]
@@ -67,6 +112,33 @@ class LayoutTests(unittest.TestCase):
                         self.assertIn(player.name.casefold(), visible.casefold())
                     if hand.actor == 0 or hand.done:
                         self.assertIn("[Q] Quit", visible)
+
+    def test_hold_overlay_shows_full_ranking_chart_and_fits(self):
+        hand = deal([1000] * 6)
+        while hand.actor != 0:
+            hand.act("call")
+        hand.act("call")
+        while hand.actor is not None:
+            hand.act("call")
+        hand.advance()
+        for cols, rows in ((60, 18), (76, 21), (80, 24), (128, 40)):
+            for color, plain in ((True, False), (False, False), (True, True)):
+                text = View(cols, rows, color, plain).table(hand, 1, 0, rankings=True)
+                lines = text.splitlines()
+                self.assertLess(len(lines), rows)
+                for line in lines:
+                    self.assertLessEqual(width(line), cols, line)
+                visible = re.sub(r"\x1b\[[0-9;]*m", "", text)
+                self.assertIn("POKER HAND RANKINGS", visible)
+                self.assertNotIn("BEST FIVE", visible)
+                if cols >= 76 and rows >= 21 and not plain:
+                    self.assertIn("RIVER CLUB", visible)
+                cursor = 0
+                for name, _, odds in RANKING_CHART:
+                    cursor = visible.index(name, cursor) + len(name)
+                    self.assertIn(odds, visible)
+                if plain:
+                    self.assertTrue(text.isascii())
 
     def test_streets_and_showdown(self):
         for bots in (1, 3, 5):

@@ -18,7 +18,7 @@ from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
 from lan import PORT, Dealer, connect
 from lan_client import Session
-from menu import LEVELS, load_detail, menu_frame, open_blinds, open_menu
+from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_menu
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
 from version import APP_VERSION
@@ -41,6 +41,7 @@ class Terminal:
         self.legacy = self.live and console.legacy_console()
         self.animate = self.live and not args.fast
         self.size = None
+        self.rankings = False
 
     def __enter__(self):
         if self.live:
@@ -83,16 +84,18 @@ class Terminal:
         view = View(cols, rows, self.color, not self.live, self.detail)
         hand = game.hand
         if hand is not None and hasattr(game, "chat"):
-            hand.chat = game.chat
+            hand.chat = game.chat if getattr(game, "chat_enabled", True) else None
             hand.table_name = getattr(game, "table", "")
-        self.present(game, view.table(hand, game.number, game.wins, notice, dealing=dealing), notice)
+        self.present(game, view.table(hand, game.number, game.wins, notice, dealing=dealing,
+                                      rankings=self.rankings), notice)
 
     def text_key(self):
         return self.keyboard.read_text()
 
-    def show_menu(self, game, settings, detail, notice):
+    def show_menu(self, game, settings, detail, notice, *, chat_enabled=None):
         self.size = shutil.get_terminal_size()
-        self.draw(menu_frame(self.size, self.color, game, settings, detail, notice))
+        self.draw(menu_frame(self.size, self.color, game, settings, detail, notice,
+                             chat_enabled=chat_enabled))
 
     def prompt(self, text):
         if text and self.color and self.live:
@@ -111,9 +114,9 @@ class Terminal:
                 self.keyboard.single_keys()
                 print("\033[?25l", end="", flush=True)
 
-    def key(self, prompt="", *, watch_size=False):
+    def key(self, prompt="", *, watch_size=False, lower=True):
         if not self.live:
-            return self.line(prompt or "> ")
+            return self.line(prompt or "> ", lower=lower)
         print(self.prompt(prompt), end="", flush=True)
         if watch_size:
             while not self.keyboard.ready(0.25):
@@ -192,6 +195,13 @@ def action_input(term, hand, key, value):
     return ("call", 0) if moves.minimum is None else ("raise", target)
 
 
+PEEK_KEY = "v"
+# A terminal reports a held key as auto-repeat presses, not a key-up event.
+# Allow time for the first repeat, then close soon after the repeats stop.
+HOLD_SECONDS = 0.85
+RELEASE_SECONDS = 0.04
+
+
 def shortcut(term, game, key):
     chosen = action_for(key)
     if chosen == "quit" or key == "quit":
@@ -207,15 +217,112 @@ def shortcut(term, game, key):
     return None
 
 
+def watch_release(term, active):
+    watch = getattr(term.keyboard, "release_watch", None)
+    if watch:
+        watch(active)
+
+
+def peek_rankings(term, game):
+    """Keep the hand chart up while V is held. Return a leftover key, False to quit, or None."""
+    if game.hand is None:
+        return None
+    if not term.live:
+        term.rankings = True
+        term.table(game)
+        term.rankings = False
+        term.key("[Enter] Back ")
+        return None
+    term.rankings = True
+    watch_release(term, True)
+    redraw = True
+    try:
+        last = time.monotonic()
+        repeating = False
+        while True:
+            if redraw:
+                term.table(game)
+                redraw = False
+            hold = RELEASE_SECONDS if repeating else HOLD_SECONDS
+            timeout = hold - (time.monotonic() - last)
+            if timeout <= 1e-6:
+                return None
+            if term.size != shutil.get_terminal_size():
+                redraw = True
+                continue
+            if not term.keyboard.ready(min(0.05, timeout)):
+                continue
+            key = term.keyboard.read()
+            if key == console.KEY_UP:
+                return None
+            if key == PEEK_KEY:
+                repeating = True
+                last = time.monotonic()
+                continue
+            handled = shortcut(term, game, key)
+            if handled is False:
+                return False
+            if handled:
+                last = time.monotonic()
+                redraw = True
+                continue
+            return key
+    finally:
+        watch_release(term, False)
+        term.rankings = False
+
+
+def pause_table(term, game, seconds, *, dealing=False):
+    """Redraw during a pause so V can still open the hand chart."""
+    if not term.live:
+        term.table(game, dealing=dealing)
+        if term.animate:
+            time.sleep(seconds)
+        return True
+    deadline = time.monotonic() + seconds
+    while True:
+        term.table(game, dealing=dealing)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return True
+        if not term.keyboard.ready(min(0.05, remaining)):
+            continue
+        key = term.keyboard.read()
+        if key == PEEK_KEY:
+            result = peek_rankings(term, game)
+            if result is False:
+                return False
+            continue
+        handled = shortcut(term, game, key)
+        if handled is False:
+            return False
+
+
 def player_turn(term, game):
     hand = game.hand
     notice = ""
     while True:
         term.table(game, notice)
-        key, _, value = term.key(watch_size=True).partition(" ")
+        raw, _, value = term.key(watch_size=True, lower=False).partition(" ")
+        key = raw.lower()
         if key == "resize":
             continue
         notice = ""
+        if key == PEEK_KEY:
+            leftover = peek_rankings(term, game)
+            if leftover is False:
+                return False
+            if not leftover:
+                continue
+            key, _, value = leftover.partition(" ")
+        if action_for(key) == "chat":
+            if game.chat_enabled:
+                game.notice = ""
+                open_chat(term, game, value)
+                notice = game.notice
+            else:
+                notice = "Solo chat is off. Enable it in Settings."
+            continue
         handled = shortcut(term, game, key)
         if handled is False:
             return False
@@ -246,6 +353,10 @@ class Game:
         self.growth = getattr(args, "growth", "double")
         self.wins = self.number = 0
         self.hand = None
+        self.chat_enabled = load_solo_chat()
+        self.banter = chat.SoloChat(getattr(args, "seed", None))
+        self.chat = self.banter.messages
+        self.notice = ""
 
     @property
     def over(self):
@@ -255,7 +366,10 @@ class Game:
         seats = positions(self.players, self.hand)
         blind = blind_at(self.blind, self.number, self.interval, self.growth)
         self.number += 1
+        names = [p.name for p in self.players[1:] if p.stack]
         self.hand = Hand(self.players, seats, blind, self.rng)
+        self.hand.chat = self.chat if self.chat_enabled else None
+        self.banter.start_hand(names, first=self.number == 1, enabled=self.chat_enabled)
 
     def bot_turn(self):
         hand = self.hand
@@ -267,6 +381,13 @@ class Game:
             maximum=moves.maximum, blind=hand.blind, style=i, rng=self.rng,
         )
         hand.act(*move)
+        if self.chat_enabled:
+            topic = move[0]
+            if not self.players[i].stack:
+                topic = "all_in"
+            elif topic == "call" and not moves.call:
+                topic = "check"
+            self.banter.react(self.players[i].name, topic)
 
     def play(self, term):
         self.deal()
@@ -277,16 +398,20 @@ class Game:
                     return False
                 continue
             if term.animate and term.detail != "low" and not self.players[0].folded:
-                term.table(self)
-                time.sleep(0.16 if term.detail == "medium" else 0.32)
+                if not pause_table(term, self, 0.16 if term.detail == "medium" else 0.32):
+                    return False
                 if term.detail == "high" and hand.actor is None and len(hand.live) > 1 and len(hand.board) < 5:
-                    term.table(self, dealing=True)
-                    time.sleep(0.20)
+                    if not pause_table(term, self, 0.20, dealing=True):
+                        return False
             if hand.actor is None:
                 hand.advance()
             else:
                 self.bot_turn()
         self.wins += bool(hand.payouts[0])
+        if self.chat_enabled:
+            for player, payout in zip(self.players[1:], hand.payouts[1:]):
+                if payout:
+                    self.banter.react(player.name, "win")
         return player_turn(term, self)
 
 
@@ -304,7 +429,10 @@ def send_chat(term, game, value):
     if not valid_chat(text):
         game.notice = "Chat can use 1-80 plain characters."
         return
-    game.send("chat", text=text)
+    if isinstance(game, Game):
+        game.banter.reply(text)
+    else:
+        game.send("chat", text=text)
 
 
 def open_chat(term, game, value=""):
@@ -318,11 +446,15 @@ def open_chat(term, game, value=""):
     game.chat_draft = ""
     try:
         while True:
-            game.draw(term)
-            incoming, typed = console.wait(game.sock, 0.25)
-            if incoming:
-                game.receive()
-                continue
+            if isinstance(game, Game):
+                term.table(game, game.notice)
+                typed = term.keyboard.ready(0.25)
+            else:
+                game.draw(term)
+                incoming, typed = console.wait(game.sock, 0.25)
+                if incoming:
+                    game.receive()
+                    continue
             if term.size != shutil.get_terminal_size():
                 continue
             if not typed:
@@ -343,6 +475,52 @@ def open_chat(term, game, value=""):
         game.chat_draft = ""
 
 
+def lan_peek(term, game):
+    """LAN version of the hand chart. Network updates keep arriving."""
+    if not term.live:
+        term.rankings = True
+        game.draw(term)
+        term.rankings = False
+        term.key("[Enter] Back ")
+        return None
+    term.rankings = True
+    watch_release(term, True)
+    redraw = True
+    try:
+        last = time.monotonic()
+        repeating = False
+        while True:
+            if redraw:
+                game.draw(term)
+                redraw = False
+            hold = RELEASE_SECONDS if repeating else HOLD_SECONDS
+            remaining = hold - (time.monotonic() - last)
+            if remaining <= 1e-6:
+                return None
+            incoming, typed = console.wait(game.sock, min(0.05, remaining))
+            if incoming:
+                game.receive()
+                redraw = True
+            if typed:
+                key = term.key().lower()
+                if key == console.KEY_UP:
+                    return None
+                if key == PEEK_KEY:
+                    repeating = True
+                    last = time.monotonic()
+                else:
+                    handled = shortcut(term, game, key)
+                    if handled is False:
+                        return False
+                    if not handled:
+                        return key
+                    last = time.monotonic()
+                    redraw = True
+    finally:
+        watch_release(term, False)
+        term.rankings = False
+
+
 def lan_table(term, game):
     while game.seq is None:
         game.receive()
@@ -351,6 +529,13 @@ def lan_table(term, game):
         raw, _, value = game.key(term).partition(" ")
         key = raw.lower()
         game.notice = ""
+        if key == PEEK_KEY and game.hand is not None:
+            leftover = lan_peek(term, game)
+            if leftover is False:
+                return
+            if not leftover:
+                continue
+            key, _, value = leftover.partition(" ")
         if action_for(key) == "quit" or key == "quit":
             return
         if action_for(key) == "chat" or key == "chat":
@@ -506,7 +691,9 @@ def main():
                 return
             while game.play(term):
                 if game.over:
+                    chat_enabled = game.chat_enabled
                     game = Game(args, rng)
+                    game.chat_enabled = chat_enabled
     except (EOFError, KeyboardInterrupt):
         pass
     if game.hand is None:

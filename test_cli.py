@@ -4,8 +4,10 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from cli import Game, raise_target
+import console
+from cli import RELEASE_SECONDS, Game, peek_rankings, raise_target
 from view import View, width
 
 
@@ -16,12 +18,58 @@ def play(commands, *options):
     ).stdout
 
 
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+class FakeRepeatKeyboard:
+    def __init__(self, clock, presses):
+        self.clock = clock
+        self.presses = list(presses)
+        self.key = None
+
+    def ready(self, timeout):
+        deadline = self.clock.now + timeout
+        if self.presses and self.presses[0][0] <= deadline:
+            at, self.key = self.presses.pop(0)
+            self.clock.now = max(self.clock.now, at)
+            return True
+        self.clock.now = deadline
+        return False
+
+    def read(self):
+        return self.key
+
+
+class FakeReleaseKeyboard:
+    def __init__(self):
+        self.keys = iter(("v", console.KEY_UP))
+        self.watching = []
+
+    def ready(self, timeout):
+        return True
+
+    def read(self):
+        return next(self.keys)
+
+    def release_watch(self, active):
+        self.watching.append(active)
+
+
 class CliTests(unittest.TestCase):
     def test_plain_mode_validation_and_history(self):
-        text = play("?\n\n\nr 11\nr abc\na\nn\nf\nh\n\nq\n")
+        text = play("?\n\n\nv\n\nr 11\nr abc\na\nn\nf\nh\n\nq\n")
         self.assertTrue(text.isascii())
         self.assertNotIn("\033", text)
         self.assertIn("Quick guide", text)
+        self.assertIn("POKER HAND RANKINGS", text)
+        self.assertIn("Royal flush", text)
+        self.assertIn("High card", text)
+        self.assertIn("Hold to show the hand rankings chart", text)
         self.assertIn("Check unavailable", text)
         self.assertIn("Enter a total from 20 to 1000", text)
         self.assertIn("Use a number", text)
@@ -44,6 +92,34 @@ class CliTests(unittest.TestCase):
         self.assertEqual(raise_target(game.hand, "pot"), 30)
         game.hand.act("raise", 75)
         self.assertEqual(raise_target(game.hand, "pot"), 100)
+
+    def test_holding_v_closes_soon_after_key_repeat_stops(self):
+        clock = FakeClock()
+        keyboard = FakeRepeatKeyboard(clock, [(0.30, "v"), (0.33, "v")])
+        term = SimpleNamespace(live=True, rankings=False, size=(80, 24),
+                               keyboard=keyboard, table=lambda game: None)
+        game = SimpleNamespace(hand=object())
+        with patch("cli.time.monotonic", clock.monotonic), \
+                patch("cli.shutil.get_terminal_size", return_value=(80, 24)):
+            result = peek_rankings(term, game)
+        self.assertIsNone(result)
+        self.assertFalse(term.rankings)
+        # The last repeat is at 0.33; the old 0.85-second gap held it open until 1.18.
+        self.assertLess(clock.now - 0.33, RELEASE_SECONDS + 0.01)
+
+    def test_holding_v_closes_on_key_release_event(self):
+        draws = []
+        keyboard = FakeReleaseKeyboard()
+        term = SimpleNamespace(live=True, rankings=False, size=(80, 24),
+                               keyboard=keyboard,
+                               table=lambda game: draws.append(True))
+        game = SimpleNamespace(hand=object())
+        with patch("cli.shutil.get_terminal_size", return_value=(80, 24)):
+            result = peek_rankings(term, game)
+        self.assertIsNone(result)
+        self.assertFalse(term.rankings)
+        self.assertEqual(keyboard.watching, [True, False])
+        self.assertEqual(len(draws), 1)
 
     def test_six_seat_layout_and_hidden_cards(self):
         game = Game(SimpleNamespace(bots=5, stack=1000, level=8), random.Random(42))

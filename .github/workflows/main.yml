@@ -1,0 +1,81 @@
+name: Build and publish River Club
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: river-club-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Check out gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages-branch
+      - name: Increment the published patch version
+        shell: python
+        run: |
+          import re
+          from pathlib import Path
+
+          page = Path("pages-branch/index.html").read_text(encoding="utf-8")
+          versions = re.findall(r"River Club version (\d+\.\d+)\.(\d+)</p>", page)
+          if len(versions) != 1:
+              raise SystemExit("Expected one River Club version in gh-pages/index.html")
+          prefix, patch = versions[0]
+          version = f"{prefix}.{int(patch) + 1}"
+
+          path = Path("version.py")
+          source, count = re.subn(
+              r'^APP_VERSION = ".*"$', f'APP_VERSION = "{version}"',
+              path.read_text(encoding="utf-8"), flags=re.MULTILINE,
+          )
+          if count != 1:
+              raise SystemExit("Expected one APP_VERSION assignment in version.py")
+          path.write_text(source, encoding="utf-8")
+          print(f"Building River Club {version}")
+      - name: Run tests
+        run: python -W error::ResourceWarning -m unittest
+      - name: Build release
+        run: |
+          python build_release.py --update-url https://joshnguyensoftware.github.io/river-club
+          touch dist/publish/.nojekyll
+      - name: Update gh-pages
+        run: |
+          rsync -a --checksum --delete --exclude=.git/ dist/publish/ pages-branch/
+          cd pages-branch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/publish
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

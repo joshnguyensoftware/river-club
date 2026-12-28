@@ -19,8 +19,8 @@ DESCRIPTIONS = {
 }
 LOGO = (
     "█▀▀▄   █  █   █  █▀▀▀  █▀▀▄      ▄▀▀▀  █     █   █  █▀▀▄",
-    "█▄▄▀   █  ▀▄ ▄▀  █▀▀   █▄▄▀      █     █     █   █  █▀▀▄",
-    "█  ▀▄  █    ▀    █▄▄▄  █  ▀▄     ▀▄▄▄  █▄▄▄  ▀▄▄▄▀  █▄▄▀",
+    "█▄▄▀   █   █ █   █▀▀   █▄▄▀      █     █     █   █  █▀▀▄",
+    "█  ▀▄  █    █    █▄▄▄  █  ▀▄     ▀▄▄▄  █▄▄▄  ▀▄▄▄▀  █▄▄▀",
 )
 
 
@@ -42,6 +42,19 @@ def save_detail(value):
     path.write_text(value + "\n", encoding="ascii")
 
 
+def load_solo_chat():
+    try:
+        return (state_dir() / "solo_chat").read_text(encoding="ascii").strip() != "off"
+    except (OSError, UnicodeError):
+        return True
+
+
+def save_solo_chat(enabled):
+    path = state_dir() / "solo_chat"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("on\n" if enabled else "off\n", encoding="ascii")
+
+
 def preview(c, top, bottom, detail):
     cw, ch = card_size(c.w, c.h)
     gap = 2 if c.w >= 100 else 1
@@ -57,8 +70,11 @@ def preview(c, top, bottom, detail):
         portrait(c, c.w - left // 2 - 4, mid - 2, 2)
 
 
-def menu_frame(size, color, game, settings, detail, notice=""):
+def menu_frame(size, color, game, settings, detail, notice="", *, chat_enabled=None):
     columns, rows = size
+    if chat_enabled is None:
+        chat_enabled = getattr(game, "chat_enabled", None)
+    chat_button = f"[T] Solo chat: {'On' if chat_enabled else 'Off'}" if chat_enabled is not None else ""
     resume = game.hand is not None
     action = "Resume table" if resume else "Play solo"
     if resume:
@@ -73,8 +89,9 @@ def menu_frame(size, color, game, settings, detail, notice=""):
             lines += ["[Enter] Done   [Esc] Cancel"]
             return "\n".join(lines)
         if settings:
+            chat_line = chat_button + "\n" if chat_button else ""
             return (f"SETTINGS / Graphics: {detail.title()}\n[1] Low  [2] Medium  [3] High\n"
-                    "[K] Key bindings\nFull table needs 76 × 21\n[Enter] Apply   [Esc] Cancel")
+                    f"{chat_line}[K] Key bindings\nFull table needs 76 × 21\n[Enter] Apply   [Esc] Cancel")
         lan = "" if resume else "[H] Host LAN   [J] Join LAN\n"
         return (f"RIVER CLUB\n{summary}\n{notice or 'Graphics: ' + detail.title()}\n"
                 f"[Enter] {action}\n{lan}[S] Settings   [Q] Quit")
@@ -119,7 +136,7 @@ def menu_frame(size, color, game, settings, detail, notice=""):
             c.write(w // 2 - 25 + 17 * i, top - 2, text.center(16), INK if active else TEXT,
                     MINT if active else PANEL, active)
         c.center(bottom + 2, DESCRIPTIONS[detail], TEXT)
-        button = "[Enter] Apply graphics"
+        button = "[Enter] Apply settings"
         footer = "[← / →] Preview     [1–3] Select     [K] Keys     [Esc] Cancel"
     else:
         for j, line in enumerate(LOGO):
@@ -129,6 +146,8 @@ def menu_frame(size, color, game, settings, detail, notice=""):
         footer = f"[S] Settings   ·   Graphics: {detail.title()}      [Q] Quit"
     y = h - 3 if h < 28 else h - 4
     buttons = [(button, 32, MINT)]
+    if settings and chat_button:
+        buttons.append((chat_button, 22, GOLD))
     if not settings and not resume:
         buttons = [(button, 22, MINT), ("[H] Host LAN", 20, GOLD), ("[J] Join LAN", 20, 0x8CCBFF)]
     x = (w - sum(size for _, size, _ in buttons) - 2 * (len(buttons) - 1)) // 2
@@ -146,13 +165,14 @@ def open_menu(term, game, settings=False):
     """Return True to start/resume, 'host'/'join' for LAN, or False to quit."""
     direct = settings and game.hand is not None
     pending = term.detail
+    pending_chat = getattr(game, "chat_enabled", None)
     pending_keys = load_keys()
     notice = ""
     choosing = None
     while True:
         if settings == "keys":
             use(pending_keys)
-        term.show_menu(game, settings, pending, notice)
+        term.show_menu(game, settings, pending, notice, chat_enabled=pending_chat)
         key = term.key(watch_size=True)
         if key == "resize":
             continue
@@ -188,7 +208,9 @@ def open_menu(term, game, settings=False):
                 settings = True
             continue
         if settings:
-            if key == "k":
+            if key == "t" and pending_chat is not None:
+                pending_chat = not pending_chat
+            elif key == "k":
                 settings = "keys"
                 pending_keys = load_keys()
             elif key in ("left", "up", "right", "down"):
@@ -198,8 +220,12 @@ def open_menu(term, game, settings=False):
                 pending = LEVELS[int(key) - 1]
             elif key == "":
                 term.detail = pending
+                if pending_chat is not None:
+                    game.chat_enabled = pending_chat
                 try:
                     save_detail(pending)
+                    if pending_chat is not None:
+                        save_solo_chat(pending_chat)
                 except OSError:
                     notice = "Applied for this session only. Could not save preferences."
                 if game.hand is not None and not notice:
@@ -209,6 +235,7 @@ def open_menu(term, game, settings=False):
                 if direct and key == "escape":
                     return True
                 pending = term.detail
+                pending_chat = getattr(game, "chat_enabled", None)
                 settings = False
                 direct = False
         elif game.hand is None and key in ("h", "j"):

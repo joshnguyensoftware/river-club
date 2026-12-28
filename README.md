@@ -129,6 +129,21 @@ Check that the local firewall accepts that port from the LAN and that Wi-Fi
 client isolation is off. No router port forwarding is needed. To try two
 terminals on one machine, host with `--bind 127.0.0.1`.
 
+## Solo chat
+
+Press `T` on your turn or after a hand. Type up to 80 printable ASCII
+characters, press `Enter` to send, and press `Esc` to return to play.
+In plain mode, type `chat Nice hand!` at the prompt.
+
+Bots reply with predefined lines and sometimes comment on their plays.
+Chat stays on your machine and has no effect on the deal or betting.
+The last 40 messages stay available until the tournament ends.
+
+Solo chat starts on. In Settings, press `T` to toggle it and `Enter` to
+save. This preference applies only to solo games.
+
+[See solo chat beside the table](docs/solo-chat.png)
+
 ## Menu and graphics
 
 Press `Enter` on the Play tab to start. Use `Tab` or `S` to open Settings.
@@ -161,6 +176,7 @@ Press a single key when it's your turn:
 | `R` | Bet or raise **to** a total for this round. Type a number, `min`, `half`, or `pot`, then Enter. Blank cancels. |
 | `A` | Go all-in; confirm with `Y` |
 | `H` | Review the current hand, including best five cards at showdown |
+| `V` | Hold to show the full hand rankings chart |
 | `M` or `Esc` | Open the menu (pauses solo play only) |
 | `S` | Open settings directly |
 | `T` | Open chat beside the table. `Enter` sends, `Esc` closes |

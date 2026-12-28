@@ -1,5 +1,7 @@
 """Best-five Texas Hold'em scores. Higher tuples win; suits never break ties."""
 
+from itertools import combinations
+
 _RANKS = "23456789TJQKA"
 _SUITS = "cdhs"
 _CARD_INFO = {
@@ -86,6 +88,15 @@ def evaluate(cards: list[str] | tuple[str, ...]) -> tuple[int, ...]:
         kickers = [r for r in ranks if r != pairs[0]]
         return (1, pairs[0], *kickers[:3])
     return (0, *ranks[:5])
+
+
+def best_five(cards: list[str] | tuple[str, ...]) -> tuple[tuple[int, ...], list[str]]:
+    """Return the score and the five cards that make it, strongest first."""
+    if len(cards) < 5:
+        raise ValueError("Need at least five cards")
+    five = list(max(combinations(cards, 5), key=evaluate))
+    five.sort(key=lambda card: (-_CARD_INFO[card][0], card[1]))
+    return evaluate(five), five
 
 
 def describe(score: tuple[int, ...]) -> str:
