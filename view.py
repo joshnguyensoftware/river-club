@@ -133,10 +133,10 @@ def ranking_lines(face):
 
 
 def help_keys():
-    return f"[V] Hand   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
+    return f"[V] Hand rankings   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
 
 
-def menu_keys(hand=None, *, plain=False, short=False):
+def menu_keys(hand=None, *, plain=False, short=False, width=None):
     keys = []
     if getattr(hand, "lan", False) or getattr(hand, "chat", None) is not None:
         keys.append(f"[{label('chat')}] Chat")
@@ -144,7 +144,8 @@ def menu_keys(hand=None, *, plain=False, short=False):
         keys.append(f"[{label('menu')}] Menu")
     if short:
         return " ".join([*keys, f"[{label('history')}] Log", f"[{label('quit')}] Quit"])
-    return "   ".join([*keys, help_keys()])
+    line = "   ".join([*keys, help_keys()])
+    return line.replace("   ", " ") if width is not None and len(line) > width else line
 
 
 def hero_stack(hand):
@@ -231,7 +232,7 @@ class View:
             lines += [f"This hand {hand.payouts[0] - hero.paid:+}  Pots won {wins}", *hand.results, finish(hand)]
         moves = "   ".join(text for text, _ in choices(hand))
         footer = [notice, moves or (waiting(hand) if lan else ""),
-                  menu_keys(hand, plain=self.plain)]
+                  menu_keys(hand, plain=self.plain, width=self.columns)]
         # When chat opens below the table, leave room for the controls.
         if not self.plain and len(lines) + len(footer) >= self.rows:
             header = "   ".join(lines[:2])
@@ -580,9 +581,9 @@ class Table:
         summary = finish(hand)
         if summary:
             c.write(0, self.h - 1, summary, GOLD, bold=True)
-            keys = menu_keys(hand)
+            keys = menu_keys(hand, width=self.w - len(summary))
             if self.w <= len(summary) + len(keys):
                 keys = menu_keys(hand, short=True)
             c.write(max(0, self.w - len(keys)), self.h - 1, keys[-self.w:], MUTED)
         else:
-            c.center(self.h - 1, menu_keys(hand), MUTED)
+            c.center(self.h - 1, menu_keys(hand, width=self.w), MUTED)

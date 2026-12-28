@@ -36,7 +36,9 @@ class LayoutTests(unittest.TestCase):
         for view in (View(76, 21, False), View(72, 20, False), View(80, 24, plain=True)):
             with self.subTest(columns=view.columns), patch.dict(keys.CURRENT, chat="x"):
                 hand.chat = []
-                self.assertIn("[X] Chat", view.table(hand, 1, 0))
+                frame = view.table(hand, 1, 0)
+                self.assertIn("[X] Chat", frame)
+                self.assertIn("[V] Hand rankings", frame)
                 hand.chat.append({"name": "Nova", "text": "Good luck!"})
                 frame = view.table(hand, 1, 0, "Try again")
                 self.assertIn("Nova: Good luck!", frame)
