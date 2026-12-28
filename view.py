@@ -123,9 +123,15 @@ def help_keys():
     return f"[V] Hand   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
 
 
-def menu_keys(hand=None):
-    chat = f"[{label('chat')}] Chat   " if hand is not None and getattr(hand, "lan", False) else ""
-    return f"{chat}[{label('menu')}] Menu   {help_keys()}"
+def menu_keys(hand=None, *, plain=False, short=False):
+    keys = []
+    if getattr(hand, "lan", False) or getattr(hand, "chat", None) is not None:
+        keys.append(f"[{label('chat')}] Chat")
+    if not plain:
+        keys.append(f"[{label('menu')}] Menu")
+    if short:
+        return " ".join([*keys, f"[{label('history')}] Log", f"[{label('quit')}] Quit"])
+    return "   ".join([*keys, help_keys()])
 
 
 def hero_stack(hand):
@@ -211,10 +217,22 @@ class View:
         if hand.done:
             lines += [f"This hand {hand.payouts[0] - hero.paid:+}  Pots won {wins}", *hand.results, finish(hand)]
         moves = "   ".join(text for text, _ in choices(hand))
-        for item in getattr(hand, "chat", ())[-2:]:
-            lines.append(f"{item['name']}: {item['text']}")
-        lines.extend([notice, moves or (waiting(hand) if lan else ""),
-                      help_keys() if self.plain else menu_keys(hand)])
+        footer = [notice, moves or (waiting(hand) if lan else ""),
+                  menu_keys(hand, plain=self.plain)]
+        # When chat opens below the table, leave room for the controls.
+        if not self.plain and len(lines) + len(footer) >= self.rows:
+            header = "   ".join(lines[:2])
+            if len(header) <= self.columns:
+                lines[:2] = [header]
+        room = 2 if self.plain else self.rows - 1 - sum(map(bool, lines + footer))
+        if room > 0:
+            for item in (getattr(hand, "chat", None) or ())[-min(room, 2):]:
+                message = f"{item['name']}: {item['text']}"
+                if self.plain:
+                    lines.extend(wrap(message, max(1, self.columns)))
+                else:
+                    lines.append(message[:self.columns])
+        lines.extend(footer)
         out = "\n".join(filter(None, lines))
         return out.replace("·", "-") if self.plain else out
 
@@ -229,16 +247,24 @@ class Table:
         # five-card board that still leaves room for the seats on either rail.
         self.button_h = 3 if h >= 28 else 1
         self.buttons_y = h - self.button_h - 1 - int(h >= 32)
-        self.news_y = self.buttons_y - 1 - int(h >= 34)
+        self.news_y = self.buttons_y - 1
         self.cw, self.ch = card_size(w, h)
         self.hero_w = max(9, self.cw)
-        self.hero_y = self.news_y - self.ch - 1
         self.gap = 2 if w >= 108 else 1
         self.board_w = 5 * self.cw + 4 * self.gap
         self.seat_w = min(26, (w - self.board_w) // 2 - 1)
         self.seat_h = 6 if h >= 28 and self.seat_w >= 22 else 4
         self.top = 2 if h >= 29 else 1
         earliest = self.top + self.seat_h + 2
+        # Keep the board, the hero's bet and both hole cards clear of chat.
+        # Spend the first spare row above the message and the next below it.
+        has_chat = getattr(hand, "chat", None) is not None
+        first_free = earliest + 2 * self.ch + 1
+        padding = self.news_y - 1 - first_free if has_chat else 0
+        if h >= 34 and (not has_chat or padding >= 3):
+            self.news_y -= 1
+        self.chat_y = self.news_y - 1 - int(padding >= 2)
+        self.hero_y = self.chat_y - self.ch - int(padding >= 1)
         latest = self.hero_y - self.ch - 1
         self.board_y = (earliest + latest) // 2
 
@@ -475,11 +501,11 @@ class Table:
     def controls(self, notice):
         c, hand = self.c, self.hand
         chat = getattr(hand, "chat", ())
+        if chat:
+            last = chat[-1]
+            c.center(self.chat_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         if notice:
             c.center(self.news_y, notice, CORAL, bold=True)
-        elif chat:
-            last = chat[-1]
-            c.center(self.news_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         elif hand.done:
             more = len(hand.results) - 1
             extra = f"   ·   {more} side pot{'s' if more > 1 else ''} [H]" if more else ""
@@ -514,7 +540,7 @@ class Table:
             c.write(0, self.h - 1, summary, GOLD, bold=True)
             keys = menu_keys(hand)
             if self.w <= len(summary) + len(keys):
-                keys = f"[{label('menu')}] Menu  [{label('history')}] Log  [{label('quit')}] Quit"
+                keys = menu_keys(hand, short=True)
             c.write(max(0, self.w - len(keys)), self.h - 1, keys[-self.w:], MUTED)
         else:
             c.center(self.h - 1, menu_keys(hand), MUTED)
