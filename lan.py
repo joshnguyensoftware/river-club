@@ -186,6 +186,7 @@ class Dealer:
             i = r.names.index(name)
             state = dict(type="state", seq=r.seq, names=r.names, seat=i, number=r.number,
                          wins=r.wins[i], stack=r.stack, level=r.level, over=r.over,
+                         blind=r.blind, growth=r.growth,
                          offline=sorted(r.offline), hand=snapshot(r.hand, i) if r.hand else None,
                          table=r.table, chat=list(r.chat), chat_rev=r.chat_rev)
             try:

@@ -137,6 +137,16 @@ class CliTests(unittest.TestCase):
                 for card in p.hole:
                     self.assertNotIn(view.face(card), text)
 
+    def test_custom_blinds_are_used_when_dealing(self):
+        game = Game(SimpleNamespace(bots=1, stack=1000, level=4, blind=20, growth="linear"), random.Random(2))
+        game.deal()
+        self.assertEqual(game.hand.blind, 20)
+        game.number = 4
+        game.deal()
+        self.assertEqual(game.hand.blind, 40)
+        text = play("f\nq\n", "--blind", "50", "--level", "0")
+        self.assertIn("Blinds 25/50", text)
+
     def test_one_tournament_with_every_bot(self):
         game = Game(SimpleNamespace(bots=5, stack=250, level=3), random.Random(3))
         for _ in range(100):

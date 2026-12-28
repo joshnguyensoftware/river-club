@@ -1,7 +1,10 @@
 """Play and Settings tabs. The preview never touches the tournament's deck."""
 
+import shutil
+
 from card_art import draw_card
 from console import state_dir
+from engine import BLIND_GROWTHS, BLIND_INTERVALS, STARTING_BLINDS, blinds_label, increase_label
 from felt import Canvas, GOLD, INK, MINT, MUTED, PANEL, TEXT
 from keys import DEFAULTS, LABELS, label, load as load_keys, save as save_keys, use, valid_key
 from portraits import portrait
@@ -77,7 +80,8 @@ def menu_frame(size, color, game, settings, detail, notice="", *, chat_enabled=N
     if resume:
         summary = f"Hand #{game.number}   ·   Your stack {game.players[0].stack:,}   ·   Pot {game.hand.pot:,}"
     else:
-        summary = f"No-limit Hold'em   ·   {len(game.players)} seats   ·   {game.players[0].stack:,} chips   ·   Blinds 5/10"
+        opening = blinds_label(getattr(game, "blind", 10))
+        summary = f"No-limit Hold'em   ·   {len(game.players)} seats   ·   {game.players[0].stack:,} chips   ·   Blinds {opening}"
     if columns < 76 or rows < 21:
         if settings == "keys":
             lines = ["SETTINGS / Keys"]
@@ -242,3 +246,82 @@ def open_menu(term, game, settings=False):
             return True
         elif key == "q":
             return False
+
+
+def blinds_frame(size, color, blind, interval, growth, notice=""):
+    """Choose starting blinds and whether they rise during the tournament."""
+    columns, rows = size
+    opening = blinds_label(blind)
+    rising = "Yes" if interval else "No"
+    every = f"{interval} hands" if interval else "—"
+    amount = "—" if not interval else ("Double" if growth == "double" else f"Add {opening}")
+    summary = f"Blinds {opening}   ·   {increase_label(blind, interval, growth)}"
+    if columns < 76 or rows < 21:
+        starts = "  ".join(f"[{i}] {blinds_label(value)}" for i, value in enumerate(STARTING_BLINDS, 1))
+        return "\n".join([
+            "BLINDS",
+            summary,
+            starts,
+            f"[I] Increase over time: {rising}",
+            f"[←/→] Every: {every}",
+            f"[B] Increase by: {amount}",
+            notice or "[Enter] Start   [Esc] Back",
+        ])
+
+    w, h = min(126, columns - 2), min(38, rows - 1)
+    c = Canvas(w, h, color)
+    c.fill(0, 0, w, 1, PANEL)
+    c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
+    c.center(2, "B L I N D S", GOLD, bold=True)
+    c.center(4, summary, TEXT)
+    c.center(6, "Starting blinds", MUTED)
+    for i, value in enumerate(STARTING_BLINDS):
+        active = blind == value
+        text = f"[{i + 1}] {blinds_label(value)}"
+        if active:
+            text = "◆ " + text
+        c.write(w // 2 - 36 + 18 * i, 8, text.center(16), INK if active else TEXT,
+                MINT if active else PANEL, active)
+    c.center(11, f"[I] Increase over time: {rising}", TEXT, bold=True)
+    c.center(13, f"[← / →] Every: {every}", TEXT if interval else MUTED, bold=bool(interval))
+    c.center(15, f"[B] Increase by: {amount}", TEXT if interval else MUTED, bold=bool(interval))
+    y = h - 3 if h < 28 else h - 4
+    button = "[Enter] Start"
+    if h >= 28 and color:
+        c.write((w - 32) // 2, y - 1, "▄" * 32, MINT)
+        c.write((w - 32) // 2, y + 1, "▀" * 32, MINT)
+    c.write((w - 32) // 2, y, button.center(32), INK, MINT, True)
+    c.center(h - 1, notice or "[1–4] Starting blinds   [Esc] Back", GOLD if notice else MUTED)
+    return centered_frame(c.render(), columns, rows, w, h)
+
+
+def open_blinds(term, blind=10, interval=8, growth="double"):
+    """Return (blind, interval, growth), or None if the player goes back."""
+    notice = ""
+    choices = BLIND_INTERVALS if interval in BLIND_INTERVALS or not interval else tuple(
+        sorted(set(BLIND_INTERVALS + (interval,))))
+    while True:
+        size = shutil.get_terminal_size()
+        term.size = size
+        term.draw(blinds_frame(size, getattr(term, "color", True), blind, interval, growth, notice))
+        key = term.key(watch_size=True)
+        if key == "resize":
+            continue
+        notice = ""
+        if key in ("escape", "q"):
+            return None
+        if key == "":
+            return blind, interval, growth
+        if key in "1234" and len(key) == 1:
+            blind = STARTING_BLINDS[int(key) - 1]
+        elif key == "i":
+            interval = 0 if interval else 8
+            if interval and interval not in choices:
+                choices = tuple(sorted(set(choices + (interval,))))
+        elif interval and key in ("left", "up", "right", "down"):
+            delta = -1 if key in ("left", "up") else 1
+            interval = choices[(choices.index(interval) + delta) % len(choices)]
+        elif interval and key == "b":
+            growth = BLIND_GROWTHS[1 - BLIND_GROWTHS.index(growth)]
+        elif key not in ("unknown",):
+            notice = "Use 1-4, I, arrows, B, Enter, or Esc."

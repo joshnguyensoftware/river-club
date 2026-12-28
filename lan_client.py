@@ -3,6 +3,7 @@
 import shutil
 
 import console
+from engine import BLIND_GROWTHS
 from lan import Stream, encode
 from lan_state import restore
 from lobby import lobby_frame
@@ -22,6 +23,7 @@ class Session:
         self.chat_rev = 0
         self.chatting = False
         self.chat_draft = ""
+        self.blind, self.growth = 10, "double"
 
     def update(self, packet):
         if packet.get("type") == "error":
@@ -33,10 +35,12 @@ class Session:
             self.notice = error[:70]
             return
         names = packet.get("names")
-        numbers = ("seat", "seq", "number", "wins", "level", "stack")
+        numbers = ("seat", "seq", "number", "wins", "level", "stack", "blind")
         if (packet.get("type") != "state" or not isinstance(names, list)
                 or not 1 <= len(names) <= 6 or not all(map(valid_name, names))
                 or any(type(packet.get(k)) is not int or not 0 <= packet[k] < 2**31 for k in numbers)
+                or packet.get("growth") not in BLIND_GROWTHS
+                or packet["blind"] < 2 or packet["blind"] % 2
                 or packet["seat"] >= len(names) or type(packet.get("over")) is not bool
                 or not isinstance(packet.get("offline"), list)
                 or any(type(i) is not int or not 0 < i < len(names) for i in packet["offline"])
@@ -50,6 +54,7 @@ class Session:
         self.table, self.chat, self.chat_rev = packet["table"], packet["chat"], packet["chat_rev"]
         self.seq, self.number, self.wins = packet["seq"], packet["number"], packet["wins"]
         self.stack, self.level = packet["stack"], packet["level"]
+        self.blind, self.growth = packet["blind"], packet["growth"]
         self.hand = None
         if packet["hand"] is not None:
             h = restore(packet["hand"])
@@ -75,7 +80,7 @@ class Session:
             size = term.view_size(self)
             term.present(self, lobby_frame(size, term.color, term.detail, self.names, self.seat,
                                            self.invite, self.stack, self.level, self.notice, not term.live,
-                                           self.table, self.chat), self.notice)
+                                           self.table, self.chat, self.blind, self.growth), self.notice)
         if not term.live:
             print("> ", end="", flush=True)
 

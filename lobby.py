@@ -1,5 +1,6 @@
 """The LAN waiting room. The host always occupies the first seat."""
 
+from engine import blinds_label, increase_label
 from felt import Canvas, GOLD, INK, MINT, MUTED, PANEL, TEXT
 from keys import label
 from portraits import ACCENTS, portrait
@@ -11,7 +12,7 @@ def _role(i, seat):
     return role + ("  YOU" if i == seat else "")
 
 
-def _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat):
+def _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening="5/10"):
     def pair(left, right="", gap="   "):
         if not right:
             return left
@@ -20,7 +21,7 @@ def _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, tab
     title = f"TABLE {table}"
     lines = [title[:cols] if len(title) <= cols else "RIVER CLUB / LAN",
              pair("Invite:", invite, " "),
-             pair(f"{stack:,} chips  Blinds 5/10", blinds)]
+             pair(f"{stack:,} chips  Blinds {opening}", blinds)]
     players = []
     for i, name in enumerate(names):
         tags = (" HOST" if i == 0 else "") + (" YOU" if i == seat else "")
@@ -61,7 +62,7 @@ def _seat(c, x, y, w, i, names, seat, detail):
 
 
 def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="", plain=False,
-                table="River Club", chat=()) -> str:
+                table="River Club", chat=(), blind=10, growth="double") -> str:
     """Draw six seat plates around a copyable invitation on the felt."""
     cols, rows = size
     ready = seat == 0 and len(names) >= 2
@@ -71,12 +72,12 @@ def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="
         action = "[Enter] Start tournament"
     else:
         action = "Waiting for a second player"
-    blinds = "Fixed blinds" if not level else (
-        "Double every hand" if level == 1 else f"Double every {level} hands")
+    opening = blinds_label(blind)
+    blinds = increase_label(blind, level, growth)
     notice = "".join(ch if " " <= ch <= "~" else "?" for ch in notice)
     w, h = min(126, cols - 2), min(32, rows - 1)
     if plain or cols < 76 or rows < 21 or len(invite) + 6 > w:
-        return _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat)
+        return _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening)
 
     c = Canvas(w, h, color)
     c.fill(0, 0, w, 1, PANEL)
@@ -87,7 +88,7 @@ def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="
     # The smallest frame leaves three rows between the two six-row rails.
     pad = min(3, (h - 20) // 3)
     top, bottom = 2 + pad, h - 9 - pad
-    summary = f"{stack:,} chips   ·   Blinds 5/10   ·   {blinds}"
+    summary = f"{stack:,} chips   ·   Blinds {opening}   ·   {blinds}"
     title = "No-limit Hold'em   ·   "
     if w >= len(summary) + len(title):
         summary = title + summary

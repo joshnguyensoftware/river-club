@@ -56,6 +56,16 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(room.names, ["Host", *guests])
         self.reject(room, room.join, "Extra")
 
+    def test_custom_blinds_are_posted(self):
+        room = Room("Host", stack=1000, level=4, rng=random.Random(1), blind=50, growth="linear")
+        room.join("Alice")
+        room.command(0, {"type": "start"})
+        self.assertEqual(room.hand.blind, 50)
+        self.assertEqual(room.hand.players[room.hand.bb].bet, 50)
+        room.number = 4
+        room._deal()
+        self.assertEqual(room.hand.blind, 100)
+
     def test_start_requires_host_and_guest_and_closes_lobby(self):
         room = lobby()
         self.assertIsNone(room.hand)

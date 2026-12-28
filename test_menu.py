@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from cli import Game
+from menu import LEVELS, blinds_frame, load_detail, menu_frame, open_blinds, open_menu, preference_path
 from menu import LEVELS, LOGO, load_detail, load_solo_chat, menu_frame, open_menu, preference_path
 from view import View, width
 
@@ -110,6 +111,19 @@ class MenuTests(unittest.TestCase):
         frame = menu_frame((110, 32), False, self.game, False, "high")
         for line in LOGO:
             self.assertIn(line, frame)
+
+    def test_blinds_setup_can_change_start_increase_and_growth(self):
+        self.term.draw = Mock()
+        self.term.color = False
+        self.term.key.side_effect = ["2", "i", "i", "right", "b", ""]
+        self.assertEqual(open_blinds(self.term, 10, 8, "double"), (20, 12, "linear"))
+        self.term.key.side_effect = ["escape"]
+        self.assertIsNone(open_blinds(self.term))
+        for size in ((60, 18), (76, 21), (110, 32)):
+            frame = blinds_frame(size, False, 50, 4, "linear")
+            self.assertIn("25/50", frame)
+            self.assertIn("Up 25/50 every 4 hands", frame)
+            self.assertLessEqual(max(map(width, frame.splitlines())), size[0])
 
     def test_both_tabs_fit_and_presets_change_the_table(self):
         self.game.deal()
