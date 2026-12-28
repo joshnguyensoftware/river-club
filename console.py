@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
+KEY_UP = "key-up"
 
 if WINDOWS:
     import ctypes
@@ -64,12 +65,38 @@ class PosixKeyboard:
             # Consume just this sequence. Never interpret an arrow's A/C as a bet.
             if os.read(self.fd, 1) not in (b"[", b"O"):
                 return "unknown"
+            params = bytearray()
             while self.ready(0.02):
                 ch = os.read(self.fd, 1)
-                if not ch or b"@" <= ch <= b"~":
+                if not ch:
+                    return "unknown"
+                params.extend(ch)
+                if b"@" <= ch <= b"~":
+                    if ch == b"u":
+                        return self._csi_key(bytes(params[:-1]))
                     return ARROWS.get(ch, "unknown")
             return "unknown"
         return data.decode("ascii", "replace").strip().lower()
+
+    def release_watch(self, active):
+        """Ask enhanced terminals for key-up events while V is held."""
+        os.write(sys.stdout.fileno(), b"\x1b[>10u" if active else b"\x1b[<u")
+
+    @staticmethod
+    def _csi_key(params):
+        fields = params.decode("ascii", "ignore").split(";")
+        try:
+            code = int(fields[0].split(":")[0])
+            event = int(fields[1].split(":")[1]) if len(fields) > 1 and ":" in fields[1] else 1
+        except ValueError:
+            return "unknown"
+        if event == 3:
+            return KEY_UP if code in (ord("v"), ord("V")) else "unknown"
+        if code == 27:
+            return "escape"
+        if code in (9, 13, 32, 127):
+            return {9: "tab", 127: "backspace"}.get(code, "")
+        return chr(code).lower() if 32 < code < 127 else "unknown"
 
     def read_text(self):
         """One chat keystroke. Letters keep their case, and Space stays a space."""
@@ -144,6 +171,9 @@ class WindowsKeyboard:
                     return ARROWS.get(ch.encode("ascii"), "unknown")
             return "unknown"
         return ch.strip().lower() if ch.isascii() else "unknown"
+
+    def release_watch(self, active):
+        pass
 
     def read_text(self):
         """One chat keystroke. Letters keep their case, and Space stays a space."""
