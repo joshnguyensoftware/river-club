@@ -284,32 +284,32 @@ class Table:
 
     def rankings(self):
         c = self.c
-        c.fill(0, 0, self.w, self.h, INK)
-        c.box(0, 0, self.w, self.h, GOLD, PANEL)
+        step = 2 if self.h >= 30 else 1
+        content_h = 3 + len(RANKING_CHART) * step + 3
+        box_w, box_h = min(self.w - 2, 88), content_h + 2
+        box_x, box_y = (self.w - box_w) // 2, (self.h - box_h) // 2
+        c.box(box_x, box_y, box_w, box_h, GOLD, PANEL)
 
-        row_w = min(self.w - 4, 94)
-        row_x = (self.w - row_w) // 2
-        step = 2 if self.h >= 32 else 1
-        row_span = (len(RANKING_CHART) - 1) * step + 1
-        height = 3 + row_span + 3
-        start = (self.h - height) // 2
+        row_w = min(box_w - 4, 84)
+        row_x = box_x + (box_w - row_w) // 2
+        top = box_y + 1
+        c.center(top, "♠  POKER HAND RANKINGS  ♠", GOLD, bold=True, x=box_x, w=box_w)
+        c.center(top + 1, "Best to worst  ·  chance of making each hand by the river",
+                 MUTED, x=box_x, w=box_w)
+        c.write(row_x, top + 2, "─" * row_w, 0x36596C)
 
-        c.center(start, "♠  POKER HAND RANKINGS  ♠", GOLD, bold=True)
-        c.center(start + 1, "Best to worst  ·  chance of making each hand by the river", MUTED)
-        c.write(row_x, start + 2, "─" * row_w, 0x36596C)
-
-        y = start + 3
+        y = top + 3
         for rank, (name, cards, odds_text) in enumerate(RANKING_CHART, 1):
-            self.ranking_row(row_x, row_w, y, rank, name, cards, odds_text)
+            self.ranking_row(row_x, row_w, y, rank, name, cards, odds_text, tiled=step > 1)
             y += step
 
         c.write(row_x, y, "─" * row_w, 0x36596C)
-        c.center(y + 1, "Suits never break ties  ·  matching hands split the pot", MUTED)
-        c.center(y + 2, "Keep V held  ·  release to close", GOLD, bold=True)
+        c.center(y + 1, "Suits never break ties  ·  matching hands split the pot",
+                 MUTED, x=box_x, w=box_w)
+        c.center(y + 2, "Keep V held  ·  release to close", GOLD, bold=True, x=box_x, w=box_w)
 
-    def ranking_row(self, x, w, y, rank, name, cards, odds_text):
+    def ranking_row(self, x, w, y, rank, name, cards, odds_text, *, tiled):
         c = self.c
-        tiled = self.h >= 32
         bg = 0x172E40
         c.fill(x, y, w, 1, bg)
         if tiled:
