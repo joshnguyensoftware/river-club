@@ -1,11 +1,13 @@
 import shutil
 import os
 import random
+import re
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 import chat
+from felt import MINT, PANEL, TEXT, style
 from keys import DEFAULTS, action_for, load, save, use
 from lan import Dealer, connect
 from lan_client import Session
@@ -111,6 +113,32 @@ class ChatTests(unittest.TestCase):
         term.key.side_effect = ["s", "k", "1", "z", "", "", "q"]
         self.assertFalse(open_menu(term, game))
         self.assertEqual(load()["fold"], "z")
+
+
+class ChatPanelTests(unittest.TestCase):
+    def test_long_draft_wraps_and_stays_white(self):
+        draft = "abcdefghijklmnopqrstuvwxyz0123456789"
+        frame = chat.panel(26, 9, True, [], draft)
+        lines = frame.splitlines()
+        visible = [re.sub(r"\x1b\[[0-9;]*m", "", line) for line in lines]
+        self.assertEqual(len(lines), 9)
+        self.assertLessEqual(max(map(width, lines)), 26)
+        self.assertTrue(any("> abcdefghijklmnopqrst" in line for line in visible))
+        self.assertTrue(any("uvwxyz0123456789▌" in line for line in visible))
+        draft_row = next(line for line in lines if "> abcdefghijklmnopqrst" in line)
+        self.assertIn(style(TEXT, PANEL, True), draft_row)
+        self.assertNotIn(style(MINT, PANEL, True), draft_row)
+
+    def test_wrapped_draft_does_not_overwrite_messages_or_notice(self):
+        frame = chat.panel(
+            26, 9, False, [{"name": "Nova", "text": "Good luck!"}], "x" * 60, "Notice")
+        lines = frame.splitlines()
+        message_y = next(i for i, line in enumerate(lines) if "Nova: Good luck!" in line)
+        notice_y = next(i for i, line in enumerate(lines) if "Notice" in line)
+        draft_y = next(i for i, line in enumerate(lines) if "> x" in line)
+        self.assertLess(message_y, notice_y)
+        self.assertLess(notice_y, draft_y)
+        self.assertIn("Enter send  Esc close", lines[-1])
 
 
 class SoloChatTests(unittest.TestCase):

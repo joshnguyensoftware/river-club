@@ -5,7 +5,7 @@ import re
 from textwrap import wrap
 
 from bot_lines import LINES
-from felt import Canvas, CORAL, GOLD, MINT, MUTED, PANEL, TEXT
+from felt import Canvas, CORAL, GOLD, MUTED, PANEL, TEXT
 
 ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 # The full table needs 76 columns. A side panel needs that, a gap, and the panel.
@@ -70,6 +70,25 @@ def layout(columns, rows):
     return "below", columns, max(1, rows - height), columns, height
 
 
+def wrap_draft(draft, width):
+    """Wrap the typed message, keeping the cursor at the end."""
+    room = max(1, width - 2)
+    text = draft + "▌"
+    lines = []
+    while True:
+        if len(text) <= room:
+            lines.append(text)
+            break
+        cut = text.rfind(" ", 0, room + 1)
+        if cut > 0:
+            lines.append(text[:cut])
+            text = text[cut + 1:]
+        else:
+            lines.append(text[:room])
+            text = text[room:]
+    return [("> " if not i else "  ") + line for i, line in enumerate(lines)]
+
+
 def panel(width, height, color, chat, draft, notice=""):
     """Recent messages, then the line being typed."""
     width, height = max(12, width), max(5, height)
@@ -83,13 +102,21 @@ def panel(width, height, color, chat, draft, notice=""):
         wrapped = wrap(item["text"], max(1, inner - len(prefix))) or [""]
         lines.append(prefix + wrapped[0])
         lines.extend(" " * len(prefix) + part for part in wrapped[1:])
-    room = max(0, height - 4)
-    for index, line in enumerate(lines[-room:]):
-        canvas.write(2, 1 + index, line[:inner], TEXT)
+    draft_lines = wrap_draft(draft, inner)
+    max_draft = max(1, height - 2 - int(bool(notice)))
+    if len(draft_lines) > max_draft:
+        draft_lines = draft_lines[-max_draft:]
+        draft_lines[0] = "> " + draft_lines[0][2:]
+    draft_y = height - 1 - len(draft_lines)
+    notice_y = draft_y - 1 if notice else None
+    room = max(0, (notice_y if notice else draft_y) - 1)
+    if room:
+        for index, line in enumerate(lines[-room:]):
+            canvas.write(2, 1 + index, line[:inner], TEXT)
     if notice:
-        canvas.write(2, height - 3, notice[:inner], CORAL, bold=True)
-    shown = draft[-(inner - 3):] if inner > 3 else ""
-    canvas.write(2, height - 2, ("> " + shown + "▌")[:inner], MINT, bold=True)
+        canvas.write(2, notice_y, notice[:inner], CORAL, bold=True)
+    for index, line in enumerate(draft_lines):
+        canvas.write(2, draft_y + index, line[:inner], TEXT, bold=True)
     hint = " Enter send  Esc close "
     if len(hint) < width - 2:
         canvas.write(2, height - 1, hint, MUTED, PANEL)
