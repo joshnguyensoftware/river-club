@@ -19,6 +19,18 @@ def deal(stacks):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_chat_spacing_prioritizes_the_gap_below_the_cards(self):
+        hand = deal([1000] * 6)
+        hand.chat = [{"name": "Nova", "text": "Good luck!"}]
+        for cols, rows in ((80, 24), (101, 36), (128, 40)):
+            with self.subTest(size=(cols, rows)):
+                lines = View(cols, rows, False).table(hand, 1, 0, "Try again").splitlines()
+                message = next(i for i, line in enumerate(lines) if "Nova: Good luck!" in line)
+                self.assertFalse(lines[message - 1].strip())
+                if rows >= 36:
+                    self.assertFalse(lines[message + 1].strip())
+                self.assertIn("Try again", lines[message + (2 if rows >= 36 else 1)])
+
     def test_local_chat_shortcut_and_preview_follow_settings(self):
         hand = deal([1000] * 6)
         for view in (View(76, 21, False), View(72, 20, False), View(80, 24, plain=True)):
