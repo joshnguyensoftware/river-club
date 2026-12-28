@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from cli import Game
+from cli import Game, play
 from menu import LEVELS, blinds_frame, load_detail, menu_frame, open_blinds, open_menu, preference_path
 from menu import LEVELS, LOGO, load_detail, load_solo_chat, menu_frame, open_menu, preference_path
 from view import View, width
@@ -20,6 +20,14 @@ class MenuTests(unittest.TestCase):
         self.addCleanup(state.stop)
         self.game = Game(SimpleNamespace(bots=5, stack=1000, level=8), random.Random(11))
         self.term = Mock(detail="high")
+
+    def test_solo_start_applies_blind_selection_to_first_hand(self):
+        args = SimpleNamespace(host=False, join=None, quick=False)
+        self.term.live = True
+        self.term.key.side_effect = ["", "2", "right", "b", ""]
+        self.assertTrue(play(self.term, args, self.game))
+        self.game.deal()
+        self.assertEqual((self.game.hand.blind, self.game.interval, self.game.growth), (20, 12, "linear"))
 
     def test_preview_cancel_and_quit_do_not_save_or_deal(self):
         self.term.key.side_effect = ["tab", "1", "resize", "escape", "q"]
