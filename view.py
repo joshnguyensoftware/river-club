@@ -237,16 +237,24 @@ class Table:
         # five-card board that still leaves room for the seats on either rail.
         self.button_h = 3 if h >= 28 else 1
         self.buttons_y = h - self.button_h - 1 - int(h >= 32)
-        self.news_y = self.buttons_y - 1 - int(h >= 34)
+        self.news_y = self.buttons_y - 1
         self.cw, self.ch = card_size(w, h)
         self.hero_w = max(9, self.cw)
-        self.hero_y = self.news_y - self.ch - 1
         self.gap = 2 if w >= 108 else 1
         self.board_w = 5 * self.cw + 4 * self.gap
         self.seat_w = min(26, (w - self.board_w) // 2 - 1)
         self.seat_h = 6 if h >= 28 and self.seat_w >= 22 else 4
         self.top = 2 if h >= 29 else 1
         earliest = self.top + self.seat_h + 2
+        # Keep the board, the hero's bet and both hole cards clear of chat.
+        # Spend the first spare row above the message and the next below it.
+        has_chat = getattr(hand, "chat", None) is not None
+        first_free = earliest + 2 * self.ch + 1
+        padding = self.news_y - 1 - first_free if has_chat else 0
+        if h >= 34 and (not has_chat or padding >= 3):
+            self.news_y -= 1
+        self.chat_y = self.news_y - 1 - int(padding >= 2)
+        self.hero_y = self.chat_y - self.ch - int(padding >= 1)
         latest = self.hero_y - self.ch - 1
         self.board_y = (earliest + latest) // 2
 
@@ -452,7 +460,7 @@ class Table:
         chat = getattr(hand, "chat", ())
         if chat:
             last = chat[-1]
-            c.center(self.news_y - 1, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
+            c.center(self.chat_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         if notice:
             c.center(self.news_y, notice, CORAL, bold=True)
         elif hand.done:
