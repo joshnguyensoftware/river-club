@@ -1,8 +1,10 @@
-"""A chat panel that stays on the same screen as the LAN table."""
+"""A chat panel that stays on the same screen as the poker table."""
 
+import random
 import re
 from textwrap import wrap
 
+from bot_lines import LINES
 from felt import Canvas, CORAL, GOLD, MINT, MUTED, PANEL, TEXT
 
 ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
@@ -11,6 +13,45 @@ PANEL_WIDTH = 26
 # Keep at least 100 columns for the table, so a 128-column window still
 # draws the full seats and cards beside the panel.
 SIDE_COLUMNS = 100 + 1 + PANEL_WIDTH
+
+
+class SoloChat:
+    """Local chat with its own randomness so talking never changes the deal."""
+
+    def __init__(self, seed=None):
+        self.rng = random.Random(seed)
+        self.messages = []
+        self.remaining = {}
+
+    def post(self, name, text):
+        self.messages.append({"name": name, "text": text})
+        del self.messages[:-40]
+
+    def say(self, name, topic):
+        # Cycle through a shuffled set before repeating a line on this topic.
+        if not self.remaining.get(topic):
+            lines = list(LINES[topic])
+            self.rng.shuffle(lines)
+            self.remaining[topic] = lines
+        self.post(name, self.remaining[topic].pop())
+
+    def start_hand(self, names, first, enabled):
+        self.seats = names
+        self.comments = 0
+        if enabled and (first or self.rng.random() < 0.25):
+            self.say(self.rng.choice(names), "greeting" if first else "table")
+            self.comments += 1
+
+    def reply(self, text):
+        self.post("You", text)
+        self.say(self.rng.choice(self.seats), "reply")
+
+    def react(self, name, topic):
+        # Limit unsolicited chatter even when a hand has many raises.
+        chance = {"all_in": 0.8, "raise": 0.35, "win": 0.5}.get(topic, 0.12)
+        if self.comments < 2 and self.rng.random() < chance:
+            self.say(name, topic)
+            self.comments += 1
 
 
 def visible(text):

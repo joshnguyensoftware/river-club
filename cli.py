@@ -18,7 +18,7 @@ from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
 from lan import PORT, Dealer, connect
 from lan_client import Session
-from menu import LEVELS, load_detail, menu_frame, open_menu
+from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_menu
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
 from version import APP_VERSION
@@ -84,7 +84,7 @@ class Terminal:
         view = View(cols, rows, self.color, not self.live, self.detail)
         hand = game.hand
         if hand is not None and hasattr(game, "chat"):
-            hand.chat = game.chat
+            hand.chat = game.chat if getattr(game, "chat_enabled", True) else None
             hand.table_name = getattr(game, "table", "")
         self.present(game, view.table(hand, game.number, game.wins, notice, dealing=dealing,
                                       rankings=self.rankings), notice)
@@ -92,9 +92,10 @@ class Terminal:
     def text_key(self):
         return self.keyboard.read_text()
 
-    def show_menu(self, game, settings, detail, notice):
+    def show_menu(self, game, settings, detail, notice, *, chat_enabled=None):
         self.size = shutil.get_terminal_size()
-        self.draw(menu_frame(self.size, self.color, game, settings, detail, notice))
+        self.draw(menu_frame(self.size, self.color, game, settings, detail, notice,
+                             chat_enabled=chat_enabled))
 
     def prompt(self, text):
         if text and self.color and self.live:
@@ -113,9 +114,9 @@ class Terminal:
                 self.keyboard.single_keys()
                 print("\033[?25l", end="", flush=True)
 
-    def key(self, prompt="", *, watch_size=False):
+    def key(self, prompt="", *, watch_size=False, lower=True):
         if not self.live:
-            return self.line(prompt or "> ")
+            return self.line(prompt or "> ", lower=lower)
         print(self.prompt(prompt), end="", flush=True)
         if watch_size:
             while not self.keyboard.ready(0.25):
@@ -281,7 +282,8 @@ def player_turn(term, game):
     notice = ""
     while True:
         term.table(game, notice)
-        key, _, value = term.key(watch_size=True).partition(" ")
+        raw, _, value = term.key(watch_size=True, lower=False).partition(" ")
+        key = raw.lower()
         if key == "resize":
             continue
         notice = ""
@@ -292,6 +294,14 @@ def player_turn(term, game):
             if not leftover:
                 continue
             key, _, value = leftover.partition(" ")
+        if action_for(key) == "chat":
+            if game.chat_enabled:
+                game.notice = ""
+                open_chat(term, game, value)
+                notice = game.notice
+            else:
+                notice = "Solo chat is off. Enable it in Settings."
+            continue
         handled = shortcut(term, game, key)
         if handled is False:
             return False
@@ -320,6 +330,10 @@ class Game:
         self.interval = args.level
         self.wins = self.number = 0
         self.hand = None
+        self.chat_enabled = load_solo_chat()
+        self.banter = chat.SoloChat(getattr(args, "seed", None))
+        self.chat = self.banter.messages
+        self.notice = ""
 
     @property
     def over(self):
@@ -330,7 +344,10 @@ class Game:
         level = self.number // self.interval if self.interval else 0
         blind = 10 * 2 ** min(level, 20)
         self.number += 1
+        names = [p.name for p in self.players[1:] if p.stack]
         self.hand = Hand(self.players, seats, blind, self.rng)
+        self.hand.chat = self.chat if self.chat_enabled else None
+        self.banter.start_hand(names, first=self.number == 1, enabled=self.chat_enabled)
 
     def bot_turn(self):
         hand = self.hand
@@ -342,6 +359,13 @@ class Game:
             maximum=moves.maximum, blind=hand.blind, style=i, rng=self.rng,
         )
         hand.act(*move)
+        if self.chat_enabled:
+            topic = move[0]
+            if not self.players[i].stack:
+                topic = "all_in"
+            elif topic == "call" and not moves.call:
+                topic = "check"
+            self.banter.react(self.players[i].name, topic)
 
     def play(self, term):
         self.deal()
@@ -362,6 +386,10 @@ class Game:
             else:
                 self.bot_turn()
         self.wins += bool(hand.payouts[0])
+        if self.chat_enabled:
+            for player, payout in zip(self.players[1:], hand.payouts[1:]):
+                if payout:
+                    self.banter.react(player.name, "win")
         return player_turn(term, self)
 
 
@@ -379,7 +407,10 @@ def send_chat(term, game, value):
     if not valid_chat(text):
         game.notice = "Chat can use 1-80 plain characters."
         return
-    game.send("chat", text=text)
+    if isinstance(game, Game):
+        game.banter.reply(text)
+    else:
+        game.send("chat", text=text)
 
 
 def open_chat(term, game, value=""):
@@ -393,11 +424,15 @@ def open_chat(term, game, value=""):
     game.chat_draft = ""
     try:
         while True:
-            game.draw(term)
-            incoming, typed = console.wait(game.sock, 0.25)
-            if incoming:
-                game.receive()
-                continue
+            if isinstance(game, Game):
+                term.table(game, game.notice)
+                typed = term.keyboard.ready(0.25)
+            else:
+                game.draw(term)
+                incoming, typed = console.wait(game.sock, 0.25)
+                if incoming:
+                    game.receive()
+                    continue
             if term.size != shutil.get_terminal_size():
                 continue
             if not typed:
@@ -604,7 +639,9 @@ def main():
                 return
             while game.play(term):
                 if game.over:
+                    chat_enabled = game.chat_enabled
                     game = Game(args, rng)
+                    game.chat_enabled = chat_enabled
     except (EOFError, KeyboardInterrupt):
         pass
     if game.hand is None:

@@ -1,3 +1,4 @@
+import shutil
 import os
 import random
 import tempfile
@@ -9,9 +10,10 @@ from keys import DEFAULTS, action_for, load, save, use
 from lan import Dealer, connect
 from lan_client import Session
 from menu import menu_frame, open_menu
-from room import Room
+from bot_lines import LINES
+from room import Room, valid_chat
 from view import View, width
-from cli import Game
+from cli import Game, player_turn
 from types import SimpleNamespace
 
 
@@ -109,3 +111,73 @@ class ChatTests(unittest.TestCase):
         term.key.side_effect = ["s", "k", "1", "z", "", "", "q"]
         self.assertFalse(open_menu(term, game))
         self.assertEqual(load()["fold"], "z")
+
+
+class SoloChatTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(use, dict(DEFAULTS))
+        use(dict(DEFAULTS))
+        args = SimpleNamespace(bots=1, stack=1000, level=8, seed=3)
+        self.game = Game(args, random.Random(args.seed))
+        self.game.chat_enabled = True
+        self.game.deal()
+
+    def test_lines_are_distinct_valid_and_rotate_before_repeating(self):
+        lines = [line for group in LINES.values() for line in group]
+        self.assertGreaterEqual(len(lines), 300)
+        self.assertEqual(len(lines), len(set(lines)))
+        self.assertTrue(all(valid_chat(line) for line in lines))
+        banter = self.game.banter
+        replies = set()
+        for _ in LINES["reply"]:
+            banter.reply("Hello")
+            replies.add(banter.messages[-1]["text"])
+        self.assertEqual(replies, set(LINES["reply"]))
+        self.assertEqual(len(banter.messages), 40)
+
+    def test_live_chat_preserves_turn_and_discards_unsent_draft(self):
+        game = self.game
+        self.assertIn(game.chat[0]["text"], LINES["greeting"])
+        hand = game.hand
+        before = (hand.actor, hand.pot, hand.log[:], game.rng.getstate())
+        use(dict(DEFAULTS, chat="z"))
+        term = Mock(live=True, size=shutil.get_terminal_size())
+        term.key.side_effect = ["z", "q"]
+        term.text_key.side_effect = [*"Hi X", "backspace", "!", "enter", "q", "escape"]
+        self.assertFalse(player_turn(term, game))
+        self.assertEqual(game.chat[1], {"name": "You", "text": "Hi !"})
+        self.assertEqual(game.chat[2]["name"], "Nova")
+        self.assertIn(game.chat[2]["text"], LINES["reply"])
+        self.assertEqual(len(game.chat), 3)
+        self.assertFalse(game.chatting)
+        self.assertEqual(game.chat_draft, "")
+        self.assertEqual(before, (hand.actor, hand.pot, hand.log, game.rng.getstate()))
+
+    def test_plain_chat_after_hand_and_validation(self):
+        game = self.game
+        term = Mock(live=False, animate=False)
+        term.key.side_effect = ["fold", "chat " + "x" * 81, "chat Good Game", "q"]
+        self.assertFalse(game.play(term))
+        self.assertTrue(game.hand.done)
+        term.table.assert_any_call(game, "Chat can use 1-80 plain characters.")
+        self.assertEqual(game.chat[-2], {"name": "You", "text": "Good Game"})
+        self.assertEqual(sum(m["name"] == "You" for m in game.chat), 1)
+
+    def test_bot_reacts_to_public_move_and_limits_chatter(self):
+        game = self.game
+        game.hand.act("call")
+        with patch("bots.choose", return_value=("call", 0)), patch.object(game.banter.rng, "random", return_value=0):
+            game.bot_turn()
+            self.assertIn(game.chat[-1]["text"], LINES["check"])
+            game.banter.react("Nova", "raise")
+        self.assertEqual(len(game.chat), 2)
+
+    def test_disabled_chat_suppresses_messages_and_replies(self):
+        game = self.game
+        game.chat_enabled = False
+        before = game.chat[:]
+        term = Mock(live=False, animate=False)
+        term.key.side_effect = ["chat Hi", "fold", "q"]
+        self.assertFalse(game.play(term))
+        self.assertIsNone(game.hand.chat)
+        self.assertEqual(game.chat, before)

@@ -1,7 +1,10 @@
 import random
 import re
 import unittest
+from unittest.mock import patch
 
+import chat
+import keys
 from cli import NAMES
 from card_art import draw_card
 from cards import DECK
@@ -16,6 +19,36 @@ def deal(stacks):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_local_chat_shortcut_and_preview_follow_settings(self):
+        hand = deal([1000] * 6)
+        for view in (View(76, 21, False), View(72, 20, False), View(80, 24, plain=True)):
+            with self.subTest(columns=view.columns), patch.dict(keys.CURRENT, chat="x"):
+                hand.chat = []
+                self.assertIn("[X] Chat", view.table(hand, 1, 0))
+                hand.chat.append({"name": "Nova", "text": "Good luck!"})
+                frame = view.table(hand, 1, 0, "Try again")
+                self.assertIn("Nova: Good luck!", frame)
+                self.assertIn("Try again", frame)
+                hand.chat = None
+                self.assertNotIn("Chat", view.table(hand, 1, 0))
+
+    def test_chat_leaves_room_for_results_and_controls(self):
+        hand = deal([1000] * 6)
+        while hand.actor is not None:
+            hand.act("fold")
+        hand.advance()
+        hand.chat = [{"name": "You", "text": "a" * 80}, {"name": "Nova", "text": "Well played!"}]
+        self.check_table(hand)
+        for size in ((76, 21), (80, 24), (128, 40)):
+            _, cols, rows, _, _ = chat.layout(*size)
+            frame = View(cols, rows, False).table(hand, 1, 0)
+            shown = chat.attach(frame, *size, False, hand.chat, "Thanks")
+            self.assertIn(hand.results[0], shown)
+            self.assertIn("[Enter] Next hand", shown)
+            self.assertIn("Nova: Well played!", shown)
+            self.assertLess(len(shown.splitlines()), size[1])
+            self.assertLessEqual(max(map(width, shown.splitlines())), size[0])
+
     def test_resizing_changes_card_size_without_changing_the_deal(self):
         hand = deal([1000] * 6)
         hero = hand.players[0].hole[:]
