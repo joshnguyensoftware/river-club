@@ -23,7 +23,7 @@ ARROWS = {b"A": "up", b"B": "down", b"C": "right", b"D": "left", b"Z": "tab"}
 # msvcrt reports special keys as a prefix (\x00 or \xe0) and then one of these.
 SCAN_CODES = {"H": "up", "P": "down", "M": "right", "K": "left", "\x0f": "tab"}
 # The old Windows console has no font fallback, and its Consolas lacks these shapes.
-PLAIN_GLYPHS = str.maketrans("╭╮╯╰╌╎▖▗▘▝▙▛▜▟◆◉", "┌┐┘└─│▄▄▀▀████♦●")
+PLAIN_GLYPHS = str.maketrans("╭╮╯╰╌╎▖▗▘▝▙▛▜▟◆◉✶•✦", "┌┐┘└─│▄▄▀▀████♦●×∙♦")
 
 
 def state_dir():

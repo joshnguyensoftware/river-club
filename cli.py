@@ -22,7 +22,7 @@ from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_menu
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
 from version import APP_VERSION
-from view import View
+from view import View, all_in_win
 
 
 NAMES = ("You", "Nova", "Otis", "Juno", "Ash", "Pip")
@@ -86,8 +86,28 @@ class Terminal:
         if hand is not None and hasattr(game, "chat"):
             hand.chat = game.chat if getattr(game, "chat_enabled", True) else None
             hand.table_name = getattr(game, "table", "")
+        if hand.done and getattr(game, "celebrated_hand", None) != game.number:
+            game.celebrated_hand = game.number
+            if (self.animate and self.detail != "low" and view.full and not self.rankings
+                    and not getattr(game, "chatting", False) and all_in_win(hand)):
+                self.fireworks(game, view)
+                if shutil.get_terminal_size() != self.size:
+                    cols, rows = self.view_size(game)
+                    view = View(cols, rows, self.color, not self.live, self.detail)
         self.present(game, view.table(hand, game.number, game.wins, notice, dealing=dealing,
                                       rankings=self.rankings), notice)
+
+    def fireworks(self, game, view):
+        """Leave pending keys and LAN updates for the normal input loop."""
+        for frame in range(31):
+            self.draw(view.table(game.hand, game.number, game.wins, fireworks=frame))
+            if shutil.get_terminal_size() != self.size:
+                break
+            if getattr(game.hand, "lan", False):
+                if any(console.wait(game.sock, 0.05)):
+                    break
+            elif self.keyboard.ready(0.05):
+                break
 
     def text_key(self):
         return self.keyboard.read_text()

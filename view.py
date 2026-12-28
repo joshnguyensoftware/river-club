@@ -1,11 +1,12 @@
 """Responsive Hold'em table, with a line-oriented fallback for pipes."""
 
 import re
+from math import cos, sin, tau
 from textwrap import wrap
 
 from card_art import draw_back, draw_card
 from cards import describe, evaluate
-from felt import Canvas, CORAL, GOLD, INK, MINT, MUTED, PANEL, TEXT
+from felt import Canvas, CORAL, GOLD, INK, MINT, MUTED, PANEL, TEXT, mix
 from keys import label
 from portraits import ACCENTS, portrait
 
@@ -24,6 +25,18 @@ RANKING_CHART = (
     ("One pair", ("Ts", "Td", "Kh", "7s", "3d"), "1 in 2.3"),
     ("High card", ("Ah", "Qd", "9s", "6c", "3h"), "1 in 5.7"),
 )
+
+
+def all_in_win(hand):
+    # At settlement each stack already includes its payout.
+    hero = hand.players[0]
+    if not hand.done or hand.payouts[0] <= hero.paid:
+        return False
+    # When everyone folds to a shove, the uncalled chips have already come back.
+    if hero.action.endswith(" all-in"):
+        return True
+    return any(p.paid and not p.folded and p.stack == payout
+               for p, payout in zip(hand.players, hand.payouts))
 
 
 def width(text):
@@ -179,12 +192,12 @@ class View:
     def face(self, card):
         return card if self.plain else card[0] + SUITS[card[1]]
 
-    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None, rankings=False):
+    def table(self, hand, number, wins, notice="", *, dealing=False, dialog=None, rankings=False, fireworks=None):
         if not self.full:
             return self.compact(hand, number, wins, notice, rankings=rankings)
         w, h = min(156, self.columns - 2), min(48, self.rows - 1)
         table = Table(w, h, self.color, hand, self.detail)
-        frame = table.draw(number, wins, notice, dealing, dialog, rankings)
+        frame = table.draw(number, wins, notice, dealing, dialog, rankings, fireworks)
         return centered_frame(frame, self.columns, self.rows, w, h)
 
     def compact(self, hand, number, wins, notice, rankings=False):
@@ -268,7 +281,7 @@ class Table:
         latest = self.hero_y - self.ch - 1
         self.board_y = (earliest + latest) // 2
 
-    def draw(self, number, wins, notice, dealing=False, dialog=None, rankings=False):
+    def draw(self, number, wins, notice, dealing=False, dialog=None, rankings=False, fireworks=None):
         c, hand = self.c, self.hand
         c.table(self.top + self.seat_h // 2, self.hero_y + self.ch // 2, self.seat_w // 3, self.detail)
         c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
@@ -288,8 +301,10 @@ class Table:
         if self.top >= 2:
             yours = hand.actor == 0 and not hand.done
             c.center(1, f"  {turn}  ", INK if yours else MINT, MINT if yours else PANEL, True)
+        if fireworks is not None:
+            self.fireworks(fireworks)
         self.opponents()
-        self.board(dealing)
+        self.board(dealing, fireworks is not None)
         self.hero()
         self.controls(notice)
         if dialog:
@@ -360,11 +375,38 @@ class Table:
                     0xFFFCF1 if c.color and tiled else bg, True)
         c.write(x + w - 13, y, odds_text, MUTED, bg)
 
-    def board(self, dealing):
+    def fireworks(self, frame):
+        # Paint behind the seats and cards. Terminal cells are about twice as tall as wide.
+        bursts = (
+            (0, .13, .31, GOLD), (2, .86, .32, CORAL),
+            (5, .20, .59, MINT), (6, .80, .60, 0xB99AFF),
+            (10, .08, .75, CORAL), (11, .92, .74, GOLD),
+            (14, .32, .32, 0x80CFFF), (15, .68, .33, MINT),
+        )
+        for start, cx, cy, color in bursts:
+            age = frame - start
+            if not 0 <= age < 16:
+                continue
+            radius = min(18, self.w / 7) * (1 - (1 - age / 16) ** 2)
+            for ray in range(18):
+                angle = tau * ray / 18 + start
+                reach = radius * (1 if ray % 2 else .65)
+                for scale, glyph in ((.35, "·"), (.5, "·"), (.65, "•"), (.82, "•"), (1, "✦" if ray % 3 else "✶")):
+                    x = round(cx * self.w + cos(angle) * reach * scale)
+                    y = round(cy * self.chat_y + sin(angle) * reach * scale / 2 + age ** 2 / 64)
+                    if 0 <= x < self.w and self.top <= y < self.chat_y:
+                        bg = self.c.cells[y][x][2]
+                        ink = mix(bg, color, (.35 + .65 * scale) * min(1, (16 - age) / 5))
+                        self.c.write(x, y, glyph, ink, bold=True)
+
+    def board(self, dealing, celebrating):
         c, hand = self.c, self.hand
         y = self.board_y
         label = f"  {street(hand)}   ·   ◉  POT  {hand.pot:,}  "
-        c.center(y - 1 - int(y > self.top + self.seat_h + 3), label, GOLD, 0x0B3836, True)
+        if celebrating:
+            label = f"  ✦  ALL-IN WIN  +{hand.payouts[0] - hand.players[0].paid:,}  ✦  POT  {hand.pot:,}  "
+        c.center(y - 1 - int(y > self.top + self.seat_h + 3), label,
+                 INK if celebrating else GOLD, GOLD if celebrating else 0x0B3836, True)
         x = (self.w - self.board_w) // 2
         for i in range(5):
             card = hand.board[i] if i < len(hand.board) else None
