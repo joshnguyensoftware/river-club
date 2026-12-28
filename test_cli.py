@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import console
-from cli import RELEASE_SECONDS, Game, peek_rankings, raise_target
+from cli import RELEASE_SECONDS, Game, Terminal, peek_rankings, raise_target
 from view import View, width
 
 
@@ -61,6 +61,31 @@ class FakeReleaseKeyboard:
 
 
 class CliTests(unittest.TestCase):
+    def test_fireworks_stop_for_input_and_do_not_replay_on_redraw(self):
+        game = Game(SimpleNamespace(stack=50, level=0, bots=1), random.Random(34))
+        game.deal()
+        game.hand.act("raise", 50)
+        game.hand.act("call")
+        while not game.hand.done:
+            game.hand.advance()
+        term = Terminal.__new__(Terminal)
+        term.live = term.animate = True
+        term.rankings = term.color = False
+        term.detail = "high"
+        term.keyboard = FakeRepeatKeyboard(FakeClock(), [(0.08, "q")])
+        frames = []
+        term.draw = frames.append
+        with patch("cli.shutil.get_terminal_size", return_value=(80, 24)):
+            term.table(game)
+            term.table(game)
+        self.assertEqual(len(frames), 4)
+        self.assertIn("ALL-IN WIN  +50", frames[0])
+        self.assertNotEqual(frames[0], frames[1])
+        self.assertNotIn("ALL-IN WIN", frames[2])
+        self.assertEqual(frames[2], frames[3])
+        self.assertTrue(all(game.hand.results[0] in frame for frame in frames))
+
+
     def test_plain_mode_validation_and_history(self):
         text = play("?\n\n\nv\n\nr 11\nr abc\na\nn\nf\nh\n\nq\n")
         self.assertTrue(text.isascii())

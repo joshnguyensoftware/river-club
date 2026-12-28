@@ -51,7 +51,9 @@ class Session:
         self.seq, self.number, self.wins = packet["seq"], packet["number"], packet["wins"]
         self.stack, self.level = packet["stack"], packet["level"]
         self.hand = None
-        if packet["hand"] is not None:
+        if packet["hand"] is None:
+            self.celebrated_hand = None
+        else:
             h = restore(packet["hand"])
             if (len(h.players) != len(names) or h.players[0].seat != self.seat
                     or any(p.name != names[p.seat] for p in h.players)

@@ -5,7 +5,7 @@ import unittest
 from cli import raise_target
 from engine import Hand, Player, positions
 from lan_state import restore, snapshot
-from view import View
+from view import View, all_in_win
 
 
 def deal(*stacks):
@@ -22,6 +22,38 @@ def client(hand, seat):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_all_in_fireworks_follow_the_winning_seat(self):
+        hand = deal(50, 100)
+        hand.act("raise", 50)
+        hand.act("call")
+        self.assertFalse(all_in_win(hand))
+        while not hand.done:
+            hand.advance()
+        winner = hand.payouts.index(100)
+        self.assertTrue(all_in_win(client(hand, winner)))
+        self.assertFalse(all_in_win(client(hand, 1 - winner)))
+
+    def test_uncalled_shove_still_counts_after_refund(self):
+        hand = deal(100, 100)
+        hand.act("raise", 100)
+        hand.act("fold")
+        hand.advance()
+        self.assertTrue(all_in_win(client(hand, 0)))
+
+    def test_no_fireworks_for_a_split_or_ordinary_win(self):
+        hand = deal(10, 10)
+        hand.act("call")
+        hand.deck[-8:] = ["Ah", "4d", "Kh", "5d", "Qh", "Jh", "Th", "6d"]
+        while not hand.done:
+            hand.advance()
+        self.assertEqual(hand.payouts, [10, 10])
+        self.assertFalse(all_in_win(hand))
+
+        hand = deal(100, 100)
+        hand.act("fold")
+        hand.advance()
+        self.assertFalse(all_in_win(client(hand, 1)))
+
     def test_private_data_never_sent_even_in_log(self):
         h = deal(100, 100, 100, 100)
         h.act("raise", 30)
