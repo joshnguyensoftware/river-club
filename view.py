@@ -4,7 +4,7 @@ import re
 from textwrap import wrap
 
 from card_art import draw_back, draw_card
-from cards import best_five, describe, evaluate
+from cards import describe, evaluate
 from felt import Canvas, CORAL, GOLD, INK, MINT, MUTED, PANEL, TEXT
 from keys import label
 from portraits import ACCENTS, portrait
@@ -12,6 +12,18 @@ from portraits import ACCENTS, portrait
 
 ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 SUITS = dict(zip("cdhs", "♣♦♥♠"))
+RANKING_CHART = (
+    ("Royal flush", ("As", "Ks", "Qs", "Js", "Ts"), "1 in 30,940"),
+    ("Straight flush", ("9h", "8h", "7h", "6h", "5h"), "1 in 3,591"),
+    ("Four of a kind", ("7c", "7d", "7h", "7s", "Kd"), "1 in 595"),
+    ("Full house", ("Qs", "Qh", "Qd", "8c", "8s"), "1 in 38.5"),
+    ("Flush", ("Ac", "Jc", "7c", "6c", "2c"), "1 in 33"),
+    ("Straight", ("8d", "7h", "6c", "5s", "4d"), "1 in 21.6"),
+    ("Three of a kind", ("9s", "9h", "9d", "Qc", "4h"), "1 in 20.7"),
+    ("Two pair", ("Jd", "Js", "4h", "4d", "As"), "1 in 4.3"),
+    ("One pair", ("Ts", "Td", "Kh", "7s", "3d"), "1 in 2.3"),
+    ("High card", ("Ah", "Qd", "9s", "6c", "3h"), "1 in 5.7"),
+)
 
 
 def width(text):
@@ -95,18 +107,16 @@ def odds(hand):
     return f"Pot odds {call / (eligible + call):.0%}"
 
 
-def ranking_cards(hand):
-    """Best five cards for the hero, or the cards available so far."""
-    hero = hand.players[0]
-    if not hero.hole:
-        return [], "Out of chips"
-    cards = list(hero.hole) + list(hand.board)
-    if len(cards) >= 5:
-        score, five = best_five(cards)
-        ranking = "Folded this hand" if hero.folded else describe(score)
-        return five, ranking
-    ranking = "Folded this hand" if hero.folded else hero_hand(hand)
-    return cards, ranking
+def ranking_lines(face):
+    """Plain chart of every Hold'em hand, strongest first."""
+    lines = ["POKER HAND RANKINGS",
+             "Best to worst · chance of making each hand by the river", ""]
+    for rank, (name, cards, odds_text) in enumerate(RANKING_CHART, 1):
+        shown = " ".join(face(card) for card in cards)
+        lines.append(f"{rank:>2}  {name:<15}  {shown:<19}  {odds_text}")
+    lines += ["", "Suits never break ties · matching hands split the pot",
+              "Keep V held · release to close"]
+    return lines
 
 
 def help_keys():
@@ -172,6 +182,10 @@ class View:
         return centered_frame(frame, self.columns, self.rows, w, h)
 
     def compact(self, hand, number, wins, notice, rankings=False):
+        if rankings:
+            lines = "\n".join(ranking_lines(self.face))
+            return lines.replace("·", "-") if self.plain else lines
+
         def cards(items):
             return " ".join(map(self.face, items))
 
@@ -199,10 +213,6 @@ class View:
         moves = "   ".join(text for text, _ in choices(hand))
         for item in getattr(hand, "chat", ())[-2:]:
             lines.append(f"{item['name']}: {item['text']}")
-        if rankings:
-            five, ranking = ranking_cards(hand)
-            shown = cards(five) if five else "-"
-            lines.append(f"BEST FIVE   {shown}   {ranking}")
         lines.extend([notice, moves or (waiting(hand) if lan else ""),
                       help_keys() if self.plain else menu_keys(hand)])
         out = "\n".join(filter(None, lines))
@@ -273,23 +283,56 @@ class Table:
         c.center(y + h - 2, footer, MINT, bold=True)
 
     def rankings(self):
-        c, hand = self.c, self.hand
-        five, ranking = ranking_cards(hand)
-        cw, ch, gap = 7, 4, 1
-        count = max(1, len(five))
-        inner = count * cw + (count - 1) * gap
-        w, h = min(self.w - 2, max(36, inner + 6)), ch + 6
-        x, y = (self.w - w) // 2, (self.h - h) // 2
-        c.box(x, y, w, h, GOLD, PANEL)
-        c.write(x + 2, y + 1, "BEST FIVE", GOLD, bold=True)
-        left = x + (w - inner) // 2
-        if five:
-            for i, card in enumerate(five):
-                draw_card(c, left + i * (cw + gap), y + 2, card, cw, ch, detail=self.detail)
+        c = self.c
+        c.fill(0, 0, self.w, self.h, INK)
+        c.box(0, 0, self.w, self.h, GOLD, PANEL)
+
+        row_w = min(self.w - 4, 94)
+        row_x = (self.w - row_w) // 2
+        step = 2 if self.h >= 32 else 1
+        row_span = (len(RANKING_CHART) - 1) * step + 1
+        height = 3 + row_span + 3
+        start = (self.h - height) // 2
+
+        c.center(start, "♠  POKER HAND RANKINGS  ♠", GOLD, bold=True)
+        c.center(start + 1, "Best to worst  ·  chance of making each hand by the river", MUTED)
+        c.write(row_x, start + 2, "─" * row_w, 0x36596C)
+
+        y = start + 3
+        for rank, (name, cards, odds_text) in enumerate(RANKING_CHART, 1):
+            self.ranking_row(row_x, row_w, y, rank, name, cards, odds_text)
+            y += step
+
+        c.write(row_x, y, "─" * row_w, 0x36596C)
+        c.center(y + 1, "Suits never break ties  ·  matching hands split the pot", MUTED)
+        c.center(y + 2, "Keep V held  ·  release to close", GOLD, bold=True)
+
+    def ranking_row(self, x, w, y, rank, name, cards, odds_text):
+        c = self.c
+        tiled = self.h >= 32
+        bg = 0x172E40
+        c.fill(x, y, w, 1, bg)
+        if tiled:
+            c.write(x + 2, y, f"{rank:>2} ", TEXT, 0x285C6B if c.color else bg, True)
         else:
-            c.center(y + 3, "No cards yet", MUTED)
-        c.center(y + h - 3, ranking[: w - 4], TEXT, bold=True)
-        c.center(y + h - 2, "Hold V", MUTED)
+            c.write(x + 2, y, f"{rank:>2} ", MINT, bg, True)
+        c.write(x + 7, y, name, TEXT, bg, True)
+
+        cards_x = x + w - 38
+        for i, card in enumerate(cards):
+            rank_text = "10" if card[0] == "T" else card[0]
+            face = (f" {rank_text}{SUITS[card[1]]} " if len(rank_text) == 1
+                    else f"{rank_text}{SUITS[card[1]]} ")
+            red = card[1] in "dh"
+            if not c.color:
+                ink = TEXT
+            elif tiled:
+                ink = 0xBE1841 if red else 0x132743
+            else:
+                ink = CORAL if red else TEXT
+            c.write(cards_x + i * 5, y, face, ink,
+                    0xFFFCF1 if c.color and tiled else bg, True)
+        c.write(x + w - 13, y, odds_text, MUTED, bg)
 
     def board(self, dealing):
         c, hand = self.c, self.hand

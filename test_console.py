@@ -56,6 +56,14 @@ class WindowsKeyTests(unittest.TestCase):
             self.read("\x1a")
 
 
+class ReleaseEventTests(unittest.TestCase):
+    def test_kitty_key_events(self):
+        self.assertEqual(console.PosixKeyboard._csi_key(b"118"), "v")
+        self.assertEqual(console.PosixKeyboard._csi_key(b"118;1:2"), "v")
+        self.assertEqual(console.PosixKeyboard._csi_key(b"118;1:3"), console.KEY_UP)
+        self.assertEqual(console.PosixKeyboard._csi_key(b"102;1:1"), "f")
+
+
 class OldConsoleFontTests(unittest.TestCase):
     def test_every_symbol_the_game_draws_has_a_glyph(self):
         # The symbols Consolas, the old Windows console font, is known to have.

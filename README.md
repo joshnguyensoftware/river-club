@@ -158,7 +158,7 @@ Press a single key when it's your turn:
 | `R` | Bet or raise **to** a total for this round. Type a number, `min`, `half`, or `pot`, then Enter. Blank cancels. |
 | `A` | Go all-in; confirm with `Y` |
 | `H` | Review the current hand, including best five cards at showdown |
-| `V` | Hold to show your best five cards and their ranking |
+| `V` | Hold to show the full hand rankings chart |
 | `M` or `Esc` | Open the menu (pauses solo play only) |
 | `S` | Open settings directly |
 | `T` | Open chat beside the table. `Enter` sends, `Esc` closes |

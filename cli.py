@@ -195,7 +195,10 @@ def action_input(term, hand, key, value):
 
 
 PEEK_KEY = "v"
+# A terminal reports a held key as auto-repeat presses, not a key-up event.
+# Allow time for the first repeat, then close soon after the repeats stop.
 HOLD_SECONDS = 0.85
+RELEASE_SECONDS = 0.04
 
 
 def shortcut(term, game, key):
@@ -213,8 +216,14 @@ def shortcut(term, game, key):
     return None
 
 
+def watch_release(term, active):
+    watch = getattr(term.keyboard, "release_watch", None)
+    if watch:
+        watch(active)
+
+
 def peek_rankings(term, game):
-    """Keep the best-five box up while V is held. Return a leftover key, False to quit, or None."""
+    """Keep the hand chart up while V is held. Return a leftover key, False to quit, or None."""
     if game.hand is None:
         return None
     if not term.live:
@@ -223,20 +232,30 @@ def peek_rankings(term, game):
         term.rankings = False
         term.key("[Enter] Back ")
         return None
-    last = time.monotonic()
     term.rankings = True
+    watch_release(term, True)
+    redraw = True
     try:
+        last = time.monotonic()
+        repeating = False
         while True:
-            term.table(game)
-            timeout = HOLD_SECONDS - (time.monotonic() - last)
-            if timeout <= 0:
+            if redraw:
+                term.table(game)
+                redraw = False
+            hold = RELEASE_SECONDS if repeating else HOLD_SECONDS
+            timeout = hold - (time.monotonic() - last)
+            if timeout <= 1e-6:
                 return None
             if term.size != shutil.get_terminal_size():
+                redraw = True
                 continue
             if not term.keyboard.ready(min(0.05, timeout)):
                 continue
             key = term.keyboard.read()
+            if key == console.KEY_UP:
+                return None
             if key == PEEK_KEY:
+                repeating = True
                 last = time.monotonic()
                 continue
             handled = shortcut(term, game, key)
@@ -244,14 +263,16 @@ def peek_rankings(term, game):
                 return False
             if handled:
                 last = time.monotonic()
+                redraw = True
                 continue
             return key
     finally:
+        watch_release(term, False)
         term.rankings = False
 
 
 def pause_table(term, game, seconds, *, dealing=False):
-    """Redraw during a pause so V can still open the best-five box."""
+    """Redraw during a pause so V can still open the hand chart."""
     if not term.live:
         term.table(game, dealing=dealing)
         if term.animate:
@@ -419,23 +440,37 @@ def open_chat(term, game, value=""):
 
 
 def lan_peek(term, game):
-    """LAN version of the hold-to-view box. Network updates keep arriving."""
+    """LAN version of the hand chart. Network updates keep arriving."""
     if not term.live:
         term.rankings = True
         game.draw(term)
         term.rankings = False
         term.key("[Enter] Back ")
         return None
-    last = time.monotonic()
     term.rankings = True
+    watch_release(term, True)
+    redraw = True
     try:
-        while time.monotonic() - last <= HOLD_SECONDS:
-            incoming, typed = console.wait(game.sock, 0.05)
+        last = time.monotonic()
+        repeating = False
+        while True:
+            if redraw:
+                game.draw(term)
+                redraw = False
+            hold = RELEASE_SECONDS if repeating else HOLD_SECONDS
+            remaining = hold - (time.monotonic() - last)
+            if remaining <= 1e-6:
+                return None
+            incoming, typed = console.wait(game.sock, min(0.05, remaining))
             if incoming:
                 game.receive()
+                redraw = True
             if typed:
                 key = term.key().lower()
+                if key == console.KEY_UP:
+                    return None
                 if key == PEEK_KEY:
+                    repeating = True
                     last = time.monotonic()
                 else:
                     handled = shortcut(term, game, key)
@@ -444,9 +479,9 @@ def lan_peek(term, game):
                     if not handled:
                         return key
                     last = time.monotonic()
-            game.draw(term)
-        return None
+                    redraw = True
     finally:
+        watch_release(term, False)
         term.rankings = False
 
 

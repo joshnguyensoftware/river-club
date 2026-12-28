@@ -7,7 +7,7 @@ from card_art import draw_card
 from cards import DECK
 from engine import Hand, Player, positions
 from felt import Canvas
-from view import View, ranking_cards, width
+from view import RANKING_CHART, View, width
 
 
 def deal(stacks):
@@ -68,27 +68,31 @@ class LayoutTests(unittest.TestCase):
                     if hand.actor == 0 or hand.done:
                         self.assertIn("[Q] Quit", visible)
 
-    def test_hold_overlay_shows_best_five_and_fits(self):
+    def test_hold_overlay_shows_full_ranking_chart_and_fits(self):
         hand = deal([1000] * 6)
+        other = deal([500] * 6)
         while hand.actor != 0:
             hand.act("call")
         hand.act("call")
         while hand.actor is not None:
             hand.act("call")
         hand.advance()
-        five, ranking = ranking_cards(hand)
-        self.assertEqual(len(five), 5)
-        self.assertTrue(ranking)
         for cols, rows in ((60, 18), (76, 21), (80, 24), (128, 40)):
             for color, plain in ((True, False), (False, False), (True, True)):
                 text = View(cols, rows, color, plain).table(hand, 1, 0, rankings=True)
+                self.assertEqual(
+                    text, View(cols, rows, color, plain).table(other, 1, 0, rankings=True))
                 lines = text.splitlines()
                 self.assertLess(len(lines), rows)
                 for line in lines:
                     self.assertLessEqual(width(line), cols, line)
                 visible = re.sub(r"\x1b\[[0-9;]*m", "", text)
-                self.assertIn("BEST FIVE", visible)
-                self.assertIn(ranking, visible)
+                self.assertIn("POKER HAND RANKINGS", visible)
+                self.assertNotIn("BEST FIVE", visible)
+                cursor = 0
+                for name, _, odds in RANKING_CHART:
+                    cursor = visible.index(name, cursor) + len(name)
+                    self.assertIn(odds, visible)
                 if plain:
                     self.assertTrue(text.isascii())
 
