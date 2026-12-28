@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from cli import Game
-from menu import LEVELS, load_detail, menu_frame, open_menu, preference_path
+from menu import LEVELS, LOGO, load_detail, menu_frame, open_menu, preference_path
 from view import View, width
 
 
@@ -64,6 +64,18 @@ class MenuTests(unittest.TestCase):
             self.assertTrue(open_menu(self.term, self.game))
         self.assertIn("session only", self.term.show_menu.call_args.args[-1])
         self.assertEqual(self.term.detail, "low")
+
+    def test_title_letters_share_the_same_height(self):
+        self.assertEqual({len(line) for line in LOGO}, {56})
+        # The V sits between I and E. Its point must reach the same baseline
+        # as the neighbouring full-height letters.
+        v_rows = [line[10:15] for line in LOGO]
+        self.assertEqual(v_rows, ["█   █", " █ █ ", "  █  "])
+        self.assertEqual(LOGO[2][7], "█")
+        self.assertEqual(LOGO[2][17], "█")
+        frame = menu_frame((110, 32), False, self.game, False, "high")
+        for line in LOGO:
+            self.assertIn(line, frame)
 
     def test_both_tabs_fit_and_presets_change_the_table(self):
         self.game.deal()
