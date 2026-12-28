@@ -18,10 +18,12 @@ def play(commands, *options):
 
 class CliTests(unittest.TestCase):
     def test_plain_mode_validation_and_history(self):
-        text = play("?\n\n\nr 11\nr abc\na\nn\nf\nh\n\nq\n")
+        text = play("?\n\n\nv\n\nr 11\nr abc\na\nn\nf\nh\n\nq\n")
         self.assertTrue(text.isascii())
         self.assertNotIn("\033", text)
         self.assertIn("Quick guide", text)
+        self.assertIn("BEST FIVE", text)
+        self.assertIn("Hold to show your best five cards", text)
         self.assertIn("Check unavailable", text)
         self.assertIn("Enter a total from 20 to 1000", text)
         self.assertIn("Use a number", text)
