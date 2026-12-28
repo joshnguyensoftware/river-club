@@ -6,6 +6,35 @@ from random import Random
 
 from cards import DECK, describe, evaluate
 
+STARTING_BLINDS = (10, 20, 50, 100)
+BLIND_INTERVALS = (4, 8, 12, 16)
+BLIND_GROWTHS = ("double", "linear")
+
+
+def blinds_label(big):
+    return f"{big // 2}/{big}"
+
+
+def increase_label(big, interval, growth="double"):
+    if not interval:
+        return "Fixed blinds"
+    every = "every hand" if interval == 1 else f"every {interval} hands"
+    if growth == "linear":
+        return f"Up {blinds_label(big)} {every}"
+    return "Double every hand" if interval == 1 else f"Double {every}"
+
+
+def blind_at(start, hands_played, interval, growth="double"):
+    """Big blind for this hand. `start` is the opening big blind."""
+    if type(start) is not int or start < 2 or start % 2:
+        raise ValueError("Big blind must be an even number of at least 2")
+    if growth not in BLIND_GROWTHS:
+        raise ValueError("Blind growth must be double or linear")
+    level = hands_played // interval if interval else 0
+    if growth == "linear":
+        return start * (level + 1)
+    return start << min(level, 20)
+
 
 @dataclass
 class Player:

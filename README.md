@@ -70,7 +70,10 @@ and the player runs the installer again.
 ![River Club at a six-seat table](preview.png)
 
 In solo play you start on the dealer button against five computer opponents with 1,000 chips each.
-Blinds start at 5/10 and double every eight hands. Take all the chips to win.
+When you start a solo game or host a LAN table, choose the starting blinds
+(5/10, 10/20, 25/50 or 50/100), whether they increase, how often, and whether
+each increase doubles the blinds or adds the opening amount. The default is
+5/10, doubling every eight hands. Take all the chips to win.
 There are no rebuys. Enter starts another tournament after a win or elimination.
 Quitting ends the session.
 
@@ -99,7 +102,7 @@ You can also launch a lobby directly. Replace the example invite with the
 one on the host's screen:
 
 ```sh
-./poker --host --table "Friday Game" --name Kiwi --stack 1000 --level 8
+./poker --host --table "Friday Game" --name Kiwi --stack 1000 --blind 10 --level 8 --growth double
 ./poker --join 192.168.1.20:47321/123456 --name Hana
 ```
 
@@ -176,6 +179,7 @@ future betting. They're not a prediction of your chances.
 ```sh
 ./poker --bots 1 --stack 250 --level 4   # Quick heads-up match
 ./poker --bots 5 --level 0 --fast        # Six seats, fixed blinds, no pauses
+./poker --blind 20 --level 4 --growth linear   # 10/20, then 20/40, 30/60, …
 ./poker --quick --graphics medium        # Skip the menu; override graphics for this run
 ./poker --plain --seed 42                # Repeatable game with line input
 ./poker --help

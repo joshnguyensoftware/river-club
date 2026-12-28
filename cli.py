@@ -13,12 +13,12 @@ from textwrap import wrap
 import bots
 import chat
 import console
-from engine import Hand, Player, positions
+from engine import BLIND_GROWTHS, STARTING_BLINDS, Hand, Player, blind_at, positions
 from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
 from lan import PORT, Dealer, connect
 from lan_client import Session
-from menu import LEVELS, load_detail, menu_frame, open_menu
+from menu import LEVELS, load_detail, menu_frame, open_blinds, open_menu
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
 from version import APP_VERSION
@@ -242,6 +242,8 @@ class Game:
         self.players = [Player(name, args.stack) for name in NAMES[:args.bots + 1]]
         self.rng = rng
         self.interval = args.level
+        self.blind = getattr(args, "blind", 10)
+        self.growth = getattr(args, "growth", "double")
         self.wins = self.number = 0
         self.hand = None
 
@@ -251,8 +253,7 @@ class Game:
 
     def deal(self):
         seats = positions(self.players, self.hand)
-        level = self.number // self.interval if self.interval else 0
-        blind = 10 * 2 ** min(level, 20)
+        blind = blind_at(self.blind, self.number, self.interval, self.growth)
         self.number += 1
         self.hand = Hand(self.players, seats, blind, self.rng)
 
@@ -412,9 +413,15 @@ def multiplayer(term, args, mode):
         raise ValueError("Use 1-10 letters, digits, _ or - for your player name.")
     if table and not valid_table(table):
         raise ValueError("Use 1-16 letters, digits, spaces, _ or - for the table name.")
+    if mode == "host" and term.live and not getattr(args, "quick", False):
+        chosen = open_blinds(term, getattr(args, "blind", 10), args.level, getattr(args, "growth", "double"))
+        if not chosen:
+            return
+        args.blind, args.level, args.growth = chosen
     with ExitStack() as stack:
         if mode == "host":
-            room = Room(name or "Host", stack=args.stack, level=args.level, table=table or "River Club")
+            room = Room(name or "Host", stack=args.stack, level=args.level, table=table or "River Club",
+                        blind=getattr(args, "blind", 10), growth=getattr(args, "growth", "double"))
             dealer = stack.enter_context(Dealer(room, args.bind, args.port))
             sock, invite = dealer.client, dealer.invite
         else:
@@ -443,6 +450,12 @@ def play(term, args, game):
             if not choice:
                 return False
             if choice is True:
+                if game.hand is None:
+                    chosen = open_blinds(term, game.blind, game.interval, game.growth)
+                    if not chosen:
+                        continue
+                    args.blind, args.level, args.growth = chosen
+                    game.blind, game.interval, game.growth = args.blind, args.level, args.growth
                 break
             try:
                 multiplayer(term, args, choice)
@@ -468,7 +481,11 @@ def main():
     parser.add_argument("--port", type=int, default=PORT, help=f"host TCP port (default {PORT}, 0 = automatic)")
     parser.add_argument("--bots", type=int, choices=range(1, 6), default=5, help="opponents (default 5)")
     parser.add_argument("--stack", type=int, default=1000, help="starting chips per seat (default 1000)")
-    parser.add_argument("--level", type=int, default=8, help="hands between blind doublings (0 = fixed)")
+    parser.add_argument("--blind", type=int, default=10, choices=STARTING_BLINDS,
+                        help="starting big blind (default 10, so 5/10)")
+    parser.add_argument("--level", type=int, default=8, help="hands between blind increases (0 = fixed)")
+    parser.add_argument("--growth", choices=BLIND_GROWTHS, default="double",
+                        help="how blinds increase: double or linear (default double)")
     parser.add_argument("--seed", type=int, help="repeat a solo game with the same moves")
     parser.add_argument("--fast", action="store_true", help="skip pauses between actions")
     parser.add_argument("--quick", action="store_true", help="skip the opening menu")

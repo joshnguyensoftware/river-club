@@ -4,7 +4,7 @@ import random
 import re
 
 import bots
-from engine import Hand, Player, positions
+from engine import Hand, Player, blind_at, positions
 
 
 def valid_name(name):
@@ -21,12 +21,15 @@ def valid_chat(text):
 
 
 class Room:
-    def __init__(self, host, stack=1000, level=8, rng=None, table="River Club"):
+    def __init__(self, host, stack=1000, level=8, rng=None, table="River Club",
+                 blind=10, growth="double"):
         if not valid_table(table):
             raise ValueError("Use 1-16 letters, digits, spaces, _ or - for the table name.")
         self.table = table
         self.stack = stack
         self.level = level
+        self.blind = blind
+        self.growth = growth
         # Never use the solo replay seed to deal a network game.
         self.rng = rng or random.SystemRandom()
         self.seq = self.number = self.chat_rev = 0
@@ -78,8 +81,8 @@ class Room:
     def _deal(self):
         players = (self.hand.players if self.hand else
                    [Player(name, self.stack) for name in self.names])
-        level = self.number // self.level if self.level else 0
-        self.hand = Hand(players, positions(players, self.hand), 10 << min(level, 20), self.rng)
+        self.hand = Hand(players, positions(players, self.hand),
+                         blind_at(self.blind, self.number, self.level, self.growth), self.rng)
         self.number += 1
 
     def _settle(self):

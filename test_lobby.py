@@ -33,6 +33,10 @@ class LobbyTests(unittest.TestCase):
                             self.assertNotIn("\033", frame)
                         if plain:
                             self.assertTrue(frame.isascii())
+        custom = lobby_frame((90, 30), False, "high", NAMES[:2], 0, INVITE, 1000, 4,
+                             blind=20, growth="linear")
+        self.assertIn("Blinds 10/20", custom)
+        self.assertIn("Up 10/20 every 4 hands", custom)
 
     def test_only_host_with_company_can_start(self):
         for size in ((40, 12), (76, 21), (120, 36)):

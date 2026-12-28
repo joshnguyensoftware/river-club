@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from engine import Hand, Player, positions
+from engine import Hand, Player, blind_at, increase_label, positions
 
 
 def deal(*stacks):
@@ -12,6 +12,22 @@ def deal(*stacks):
 def runout(hand):
     while not hand.done:
         hand.advance()
+
+
+class BlindScheduleTests(unittest.TestCase):
+    def test_default_doubling_matches_the_old_ladder(self):
+        self.assertEqual([blind_at(10, n, 8) for n in (0, 7, 8, 16)], [10, 10, 20, 40])
+        self.assertEqual(blind_at(10, 3, 0), 10)
+        self.assertEqual(increase_label(10, 8), "Double every 8 hands")
+        self.assertEqual(increase_label(10, 0), "Fixed blinds")
+
+    def test_custom_start_and_linear_growth(self):
+        self.assertEqual(blind_at(20, 0, 4, "linear"), 20)
+        self.assertEqual(blind_at(20, 4, 4, "linear"), 40)
+        self.assertEqual(blind_at(50, 8, 8, "double"), 100)
+        self.assertEqual(increase_label(20, 4, "linear"), "Up 10/20 every 4 hands")
+        with self.assertRaises(ValueError):
+            blind_at(15, 0, 8)
 
 
 class BettingTests(unittest.TestCase):
