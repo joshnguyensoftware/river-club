@@ -18,7 +18,7 @@ from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
 from lan import PORT, Dealer, connect
 from lan_client import Session
-from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_menu
+from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_blinds, open_menu
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
 from version import APP_VERSION
