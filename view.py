@@ -113,9 +113,15 @@ def help_keys():
     return f"[V] Hand   [{label('history')}] Hand log   [{label('help')}] Help   [{label('quit')}] Quit"
 
 
-def menu_keys(hand=None):
-    chat = f"[{label('chat')}] Chat   " if hand is not None and getattr(hand, "lan", False) else ""
-    return f"{chat}[{label('menu')}] Menu   {help_keys()}"
+def menu_keys(hand=None, *, plain=False, short=False):
+    keys = []
+    if getattr(hand, "lan", False) or getattr(hand, "chat", None) is not None:
+        keys.append(f"[{label('chat')}] Chat")
+    if not plain:
+        keys.append(f"[{label('menu')}] Menu")
+    if short:
+        return " ".join([*keys, f"[{label('history')}] Log", f"[{label('quit')}] Quit"])
+    return "   ".join([*keys, help_keys()])
 
 
 def hero_stack(hand):
@@ -197,14 +203,26 @@ class View:
         if hand.done:
             lines += [f"This hand {hand.payouts[0] - hero.paid:+}  Pots won {wins}", *hand.results, finish(hand)]
         moves = "   ".join(text for text, _ in choices(hand))
-        for item in getattr(hand, "chat", ())[-2:]:
-            lines.append(f"{item['name']}: {item['text']}")
         if rankings:
             five, ranking = ranking_cards(hand)
             shown = cards(five) if five else "-"
             lines.append(f"BEST FIVE   {shown}   {ranking}")
-        lines.extend([notice, moves or (waiting(hand) if lan else ""),
-                      help_keys() if self.plain else menu_keys(hand)])
+        footer = [notice, moves or (waiting(hand) if lan else ""),
+                  menu_keys(hand, plain=self.plain)]
+        # When chat opens below the table, leave room for the controls.
+        if not self.plain and len(lines) + len(footer) >= self.rows:
+            header = "   ".join(lines[:2])
+            if len(header) <= self.columns:
+                lines[:2] = [header]
+        room = 2 if self.plain else self.rows - 1 - sum(map(bool, lines + footer))
+        if room > 0:
+            for item in (getattr(hand, "chat", None) or ())[-min(room, 2):]:
+                message = f"{item['name']}: {item['text']}"
+                if self.plain:
+                    lines.extend(wrap(message, max(1, self.columns)))
+                else:
+                    lines.append(message[:self.columns])
+        lines.extend(footer)
         out = "\n".join(filter(None, lines))
         return out.replace("·", "-") if self.plain else out
 
@@ -432,11 +450,11 @@ class Table:
     def controls(self, notice):
         c, hand = self.c, self.hand
         chat = getattr(hand, "chat", ())
+        if chat:
+            last = chat[-1]
+            c.center(self.news_y - 1, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         if notice:
             c.center(self.news_y, notice, CORAL, bold=True)
-        elif chat:
-            last = chat[-1]
-            c.center(self.news_y, f"{last['name']}: {last['text']}"[:self.w], TEXT, bold=True)
         elif hand.done:
             more = len(hand.results) - 1
             extra = f"   ·   {more} side pot{'s' if more > 1 else ''} [H]" if more else ""
@@ -471,7 +489,7 @@ class Table:
             c.write(0, self.h - 1, summary, GOLD, bold=True)
             keys = menu_keys(hand)
             if self.w <= len(summary) + len(keys):
-                keys = f"[{label('menu')}] Menu  [{label('history')}] Log  [{label('quit')}] Quit"
+                keys = menu_keys(hand, short=True)
             c.write(max(0, self.w - len(keys)), self.h - 1, keys[-self.w:], MUTED)
         else:
             c.center(self.h - 1, menu_keys(hand), MUTED)
