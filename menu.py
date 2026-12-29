@@ -92,7 +92,7 @@ def menu_frame(size, color, game, settings, detail, notice="", *, chat_enabled=N
             chat_line = chat_button + "\n" if chat_button else ""
             return (f"SETTINGS / Graphics: {detail.title()}\n[1] Low  [2] Medium  [3] High\n"
                     f"{chat_line}[K] Key bindings\nFull table needs 76 × 21\n[Enter] Apply   [Esc] Cancel")
-        lan = "" if resume else "[H] Host LAN   [J] Join LAN\n"
+        lan = "" if resume else "[H] Host LAN   [J] Join LAN\n[O] Host online   [I] Join online\n"
         return (f"RIVER CLUB\n{summary}\n{notice or 'Graphics: ' + detail.title()}\n"
                 f"[Enter] {action}\n{lan}[S] Settings   [Q] Quit")
 
@@ -143,7 +143,8 @@ def menu_frame(size, color, game, settings, detail, notice="", *, chat_enabled=N
             c.center(top - 4 + j, line, GOLD, bold=True)
         c.center(bottom + 2, summary, TEXT)
         button = "[Enter] " + action
-        footer = f"[S] Settings   ·   Graphics: {detail.title()}      [Q] Quit"
+        footer = (f"[O] Host online   [I] Join online   [S] Settings   [Q] Quit"
+                  if not resume else f"[S] Settings   ·   Graphics: {detail.title()}      [Q] Quit")
     y = h - 3 if h < 28 else h - 4
     buttons = [(button, 32, MINT)]
     if settings and chat_button:
@@ -162,7 +163,7 @@ def menu_frame(size, color, game, settings, detail, notice="", *, chat_enabled=N
 
 
 def open_menu(term, game, settings=False):
-    """Return True to start/resume, 'host'/'join' for LAN, or False to quit."""
+    """Return True to start/resume, a multiplayer mode, or False to quit."""
     direct = settings and game.hand is not None
     pending = term.detail
     pending_chat = getattr(game, "chat_enabled", None)
@@ -238,8 +239,8 @@ def open_menu(term, game, settings=False):
                 pending_chat = getattr(game, "chat_enabled", None)
                 settings = False
                 direct = False
-        elif game.hand is None and key in ("h", "j"):
-            return "host" if key == "h" else "join"
+        elif game.hand is None and key in ("h", "j", "o", "i"):
+            return {"h": "host", "j": "join", "o": "host-online", "i": "join-online"}[key]
         elif key in ("tab", "s", "right", "left", "up", "down"):
             settings = True
         elif key in ("", "p") or (key in ("escape", "m") and game.hand is not None):

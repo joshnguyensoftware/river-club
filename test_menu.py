@@ -37,12 +37,12 @@ class MenuTests(unittest.TestCase):
         self.assertIsNone(self.game.hand)
 
     def test_host_and_join_are_only_on_the_opening_menu(self):
-        for key, mode in (("h", "host"), ("j", "join")):
+        for key, mode in (("h", "host"), ("j", "join"), ("o", "host-online"), ("i", "join-online")):
             self.term.key.side_effect = [key]
             self.assertEqual(open_menu(self.term, self.game), mode)
         self.assertIsNone(self.game.hand)
         self.game.deal()
-        self.term.key.side_effect = ["j", "h", ""]
+        self.term.key.side_effect = ["j", "h", "o", "i", ""]
         self.assertIs(open_menu(self.term, self.game), True)
 
     def test_apply_and_reload(self):
@@ -134,6 +134,15 @@ class MenuTests(unittest.TestCase):
             self.assertLessEqual(max(map(width, frame.splitlines())), size[0])
 
     def test_both_tabs_fit_and_presets_change_the_table(self):
+        for size in [(60, 18), (76, 21), (80, 24), (110, 32), (128, 40), (160, 48)]:
+            opening = menu_frame(size, False, self.game, False, "high")
+            self.assertIn("[H] Host LAN", opening)
+            self.assertIn("[J] Join LAN", opening)
+            self.assertIn("[O] Host online", opening)
+            self.assertIn("[I] Join online", opening)
+            self.assertLess(len(opening.splitlines()), size[1])
+            if size[0] >= 76:
+                self.assertLessEqual(max(map(width, opening.splitlines())), size[0])
         self.game.deal()
         for size in [(60, 18), (76, 21), (80, 24), (110, 32), (128, 40), (160, 48)]:
             for settings in (False, True):

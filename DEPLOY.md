@@ -1,7 +1,9 @@
 # Deploying River Club on GitHub Pages
 
 River Club is a terminal game. The release page is a static download site: no
-database, no auth, no secrets, no server logic.
+database, no auth, no secrets, no server logic. The online dealer is a separate
+process from this site. Stamp its hostname into the published game with
+`python3 build_release.py --online-host HOST`.
 
 ## Requirements
 

@@ -16,12 +16,14 @@ import console
 from engine import BLIND_GROWTHS, STARTING_BLINDS, Hand, Player, blind_at, positions
 from felt import GOLD, INK, style
 from keys import action_for, help_text, load as load_keys, use
-from lan import PORT, Dealer, connect
+from lan import PORT, Dealer, connect, encode
 from lan_client import Session
 from menu import LEVELS, load_detail, load_solo_chat, menu_frame, open_blinds, open_menu
+from online import connect as connect_online, hello, server_address, valid_code
+from online_client import OnlineSession
 from room import Room, valid_chat, valid_name, valid_table
 from update import maybe_update
-from version import APP_VERSION
+from version import APP_VERSION, ONLINE_HOST
 from view import View, all_in_win
 
 
@@ -591,25 +593,38 @@ def lan_table(term, game):
         game.draw(term)
 
 
+def online_session(sock, args, message):
+    sock.sendall(encode(message))
+    session = OnlineSession(sock, host=args.online_host, port=args.online_port,
+                            insecure=args.online_insecure)
+    deadline = time.monotonic() + 5
+    while session.seq is None and time.monotonic() < deadline:
+        session.receive()
+    if not session.token or session.seq is None:
+        raise ValueError(session.notice or "Could not enter the online table.")
+    return session
+
+
 def multiplayer(term, args, mode):
     name = args.name
     table = args.table
     invite = args.join
-    if mode == "host" and not table and term.live:
+    online = mode in ("host-online", "join-online")
+    if mode in ("host", "host-online") and not table and term.live:
         table = ask(
-            term, "HOST A LAN TABLE",
+            term, "HOST AN ONLINE TABLE" if online else "HOST A LAN TABLE",
             ["Step 1 of 2: table name.",
-             "This is the LAN table name. It is not your player name.",
+             "This is the table name. It is not your player name.",
              "1-16 letters, digits, spaces, _ or -."],
             "Table name: ")
         if not table:
             return
     if not name and term.live:
-        step = "Step 2 of 2: your player name." if mode == "host" else "Your player name."
+        step = "Step 2 of 2: your player name." if mode in ("host", "host-online") else "Your player name."
         name = ask(
             term, "PLAYER NAME",
             [step, "This is the name other players see at the table.",
-             "It is not the LAN table name.",
+             "It is not the table name.",
              "1-10 letters, digits, _ or -."],
             "Player name: ")
         if not name:
@@ -618,7 +633,7 @@ def multiplayer(term, args, mode):
         raise ValueError("Use 1-10 letters, digits, _ or - for your player name.")
     if table and not valid_table(table):
         raise ValueError("Use 1-16 letters, digits, spaces, _ or - for the table name.")
-    if mode == "host" and term.live and not getattr(args, "quick", False):
+    if mode in ("host", "host-online") and term.live and not getattr(args, "quick", False):
         chosen = open_blinds(term, getattr(args, "blind", 10), args.level, getattr(args, "growth", "double"))
         if not chosen:
             return
@@ -629,7 +644,9 @@ def multiplayer(term, args, mode):
                         blind=getattr(args, "blind", 10), growth=getattr(args, "growth", "double"))
             dealer = stack.enter_context(Dealer(room, args.bind, args.port))
             sock, invite = dealer.client, dealer.invite
-        else:
+            lan_table(term, Session(sock, invite))
+            return
+        if mode == "join":
             if not invite:
                 invite = ask(
                     term, "JOIN A LAN TABLE",
@@ -638,16 +655,44 @@ def multiplayer(term, args, mode):
                 if not invite:
                     return
             sock = stack.enter_context(connect(invite, name or f"Guest{secrets.randbelow(10000)}"))
-        lan_table(term, Session(sock, invite))
+            lan_table(term, Session(sock, invite))
+            return
+        host, port = server_address(args.online_host, args.online_port)
+        args.online_host, args.online_port = host, port
+        sock = stack.enter_context(connect_online(host, port, insecure=args.online_insecure))
+        player = name or f"Guest{secrets.randbelow(10000)}"
+        if mode == "host-online":
+            session = online_session(sock, args, hello(
+                "create", name=player, table=table or "River Club", stack=args.stack,
+                level=args.level, blind=getattr(args, "blind", 10),
+                growth=getattr(args, "growth", "double")))
+        else:
+            code = (args.join_online or "").strip().upper()
+            if not code:
+                code = ask(
+                    term, "JOIN AN ONLINE TABLE",
+                    ["Enter the room code from the host.", "Example: K7M2PQ"],
+                    "Room code: ")
+                if not code:
+                    return
+                code = code.strip().upper()
+            if not valid_code(code):
+                raise ValueError("Use the 6-character room code from the host.")
+            session = online_session(sock, args, hello("join", name=player, code=code))
+        lan_table(term, session)
 
 
 def play(term, args, game):
-    direct = "host" if args.host else "join" if args.join else None
+    direct = ("host" if getattr(args, "host", False) else
+              "join" if getattr(args, "join", None) else
+              "host-online" if getattr(args, "host_online", False) else
+              "join-online" if getattr(args, "join_online", None) else None)
     if direct:
         try:
             multiplayer(term, args, direct)
         except (OSError, ValueError) as exc:
-            raise SystemExit(f"LAN: {exc}") from None
+            kind = "Online" if "online" in direct else "LAN"
+            raise SystemExit(f"{kind}: {exc}") from None
         return False
     if term.live and not args.quick:
         while True:
@@ -665,7 +710,8 @@ def play(term, args, game):
             try:
                 multiplayer(term, args, choice)
             except (OSError, ValueError) as exc:
-                term.draw(f"RIVER CLUB  /  LAN\n\n{exc}")
+                kind = "ONLINE" if "online" in str(choice) else "LAN"
+                term.draw(f"RIVER CLUB  /  {kind}\n\n{exc}")
                 term.key("[Enter] Back to menu ")
     return True
 
@@ -674,12 +720,18 @@ def main():
     if sys.version_info < (3, 10):
         raise SystemExit("River Club needs Python 3.10 or newer.")
     maybe_update()
-    parser = argparse.ArgumentParser(description="River Club | Solo and LAN no-limit Texas Hold'em")
+    parser = argparse.ArgumentParser(description="River Club | Solo, LAN, and online no-limit Texas Hold'em")
     parser.add_argument("--version", action="version", version=f"River Club {APP_VERSION}")
     parser.add_argument("--no-update", action="store_true", help="skip the launch update check")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--host", action="store_true", help="open a LAN lobby")
     mode.add_argument("--join", metavar="IP:PORT/CODE", help="join a LAN lobby by invite")
+    mode.add_argument("--host-online", action="store_true", help="open an online lobby")
+    mode.add_argument("--join-online", metavar="CODE", help="join an online lobby by room code")
+    parser.add_argument("--online-host", help="online dealer hostname")
+    parser.add_argument("--online-port", type=int, help="online dealer port")
+    parser.add_argument("--online-insecure", action="store_true",
+                        help="skip TLS certificate checks; localhost testing only")
     parser.add_argument("--name", help="player name (1-10 letters, digits, _ or -)")
     parser.add_argument("--table", help="LAN table name, separate from the host player name")
     parser.add_argument("--bind", metavar="IP", help="host on this local IPv4 interface")
@@ -703,6 +755,12 @@ def main():
         parser.error("--stack must be 10..1000000 and --level must be 0..2147483647")
     if not 0 <= args.port <= 65535:
         parser.error("--port must be 0..65535")
+    if args.online_port is not None and not 1 <= args.online_port <= 65535:
+        parser.error("--online-port must be 1..65535")
+    if args.online_insecure:
+        dealer = (args.online_host or ONLINE_HOST).strip()
+        if dealer not in ("127.0.0.1", "localhost", "::1"):
+            parser.error("--online-insecure is only allowed with a localhost dealer")
     rng = random.Random(args.seed)
     game = Game(args, rng)
     try:

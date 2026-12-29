@@ -25,7 +25,8 @@ def make_zipapp(directory, version):
     for name in MODULES:
         shutil.copy2(ROOT / name, stage / name)
     (stage / "version.py").write_text(
-        f'APP_VERSION = "{version}"\nUPDATE_URL = ""\n', encoding="utf-8")
+        f'APP_VERSION = "{version}"\nUPDATE_URL = ""\nONLINE_HOST = ""\nONLINE_PORT = 443\n',
+        encoding="utf-8")
     archive = directory / f"river-club-{version}"
     zipapp.create_archive(stage, archive, interpreter="/usr/bin/env python3", compressed=True)
     archive.chmod(0o755)
