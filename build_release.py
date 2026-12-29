@@ -19,7 +19,7 @@ DIST = ROOT / "dist"
 MODULES = (
     "__main__.py", "bot_lines.py", "bots.py", "card_art.py", "cards.py", "chat.py", "cli.py", "console.py", "engine.py",
     "felt.py", "keys.py", "lan.py", "lan_client.py", "lan_state.py", "lobby.py", "menu.py",
-    "portraits.py", "room.py", "update.py", "version.py", "view.py",
+    "online.py", "online_client.py", "portraits.py", "room.py", "update.py", "version.py", "view.py",
 )
 
 RUN = """River Club
@@ -46,6 +46,9 @@ game updates itself and continues.
 LAN play: every machine must run this same release. One player hosts, the
 others join with the invite shown in the lobby. Allow TCP port 47321 on the
 local network. The connection is not encrypted; use a trusted LAN.
+
+Online play: press O to host or I to join with a room code. The game talks
+to the public dealer over TLS.
 """
 
 INSTALL = """#!/bin/sh
@@ -88,14 +91,16 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def stamped_version(update_url):
+def stamped_version(update_url, online_host=""):
     text = (ROOT / "version.py").read_text(encoding="utf-8")
     if update_url:
         text = text.replace('UPDATE_URL = ""', f'UPDATE_URL = "{update_url}"')
+    if online_host:
+        text = text.replace('ONLINE_HOST = ""', f'ONLINE_HOST = "{online_host}"')
     return text
 
 
-def build(update_url=""):
+def build(update_url="", online_host=""):
     if update_url:
         if not allowed(update_url) or any(ch in update_url for ch in "\"'`$\\ "):
             raise SystemExit("Use an https update URL.")
@@ -109,7 +114,7 @@ def build(update_url=""):
         stage = Path(tmp)
         for name in MODULES:
             shutil.copy2(ROOT / name, stage / name)
-        (stage / "version.py").write_text(stamped_version(update_url), encoding="utf-8")
+        (stage / "version.py").write_text(stamped_version(update_url, online_host), encoding="utf-8")
         zipapp.create_archive(stage, archive, interpreter="/usr/bin/env python3", compressed=True)
     archive.chmod(archive.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
@@ -178,4 +183,6 @@ if __name__ == "__main__":
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description="Build the River Club release.")
     parser.add_argument("--update-url", default="", help="public folder URL that will contain latest.json")
-    build(parser.parse_args().update_url)
+    parser.add_argument("--online-host", default="", help="public hostname of the online dealer")
+    args = parser.parse_args()
+    build(args.update_url, args.online_host)

@@ -210,7 +210,9 @@ class View:
             return " ".join(map(self.face, items))
 
         lan = getattr(hand, "lan", False)
-        title = getattr(hand, "table_name", "") or ("RIVER CLUB / LAN" if lan else "RIVER CLUB")
+        online = getattr(hand, "online", False)
+        title = getattr(hand, "table_name", "") or (
+            "RIVER CLUB / ONLINE" if online else "RIVER CLUB / LAN" if lan else "RIVER CLUB")
         lines = [f"{title}   #{number}   Blinds {hand.blind // 2}/{hand.blind}",
                  f"{turn_text(hand)}   YOUR CHIPS {hero_stack(hand)}",
                  f"{street(hand)}   POT {hand.pot}   Board {cards(hand.board) or '-'}"]
@@ -287,7 +289,9 @@ class Table:
         c.table(self.top + self.seat_h // 2, self.hero_y + self.ch // 2, self.seat_w // 3, self.detail)
         c.write(2, 0, "♠  RIVER CLUB", GOLD, bold=True)
         table_name = getattr(hand, "table_name", "")
-        subtitle = table_name if table_name else ("LAN  /  HOLD'EM" if getattr(hand, "lan", False) else "NO-LIMIT HOLD'EM")
+        subtitle = table_name if table_name else (
+            "ONLINE  /  HOLD'EM" if getattr(hand, "online", False)
+            else "LAN  /  HOLD'EM" if getattr(hand, "lan", False) else "NO-LIMIT HOLD'EM")
         if 18 + len(subtitle) < self.w - 28:
             c.write(18, 0, subtitle[: self.w - 46], MUTED)
         chips = f"YOUR CHIPS  {hero_stack(hand)}"

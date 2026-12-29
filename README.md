@@ -1,10 +1,10 @@
 # River Club
 
-No-limit Texas Hold'em in the terminal, solo or with 2–6 players on a LAN.
-Runs on Windows, Linux and macOS. Python standard library only. No accounts,
-extra packages, or real money. The game can
-check a published release for updates when it starts. Play itself stays on
-your machine or local network.
+No-limit Texas Hold'em in the terminal, solo, with 2–6 players on a LAN, or
+online with a room code. Runs on Windows, Linux and macOS. Python standard
+library only. No accounts, extra packages, or real money. The game can
+check a published release for updates when it starts. LAN play stays on your
+local network. Online play uses the public dealer over TLS.
 
 ```sh
 cd ~/Programs/poker
@@ -45,8 +45,8 @@ a UTF-8 terminal. If the update check cannot reach the release page, the
 installed version still starts. `--no-update` skips the check. `--version`
 prints the installed version.
 
-LAN players must be on the same release. A mismatched copy is told to update
-and join again.
+LAN and online players must be on the same release. A mismatched copy is told
+to update and join again.
 
 ## Windows
 
@@ -128,6 +128,28 @@ with the host's actual LAN IP. Use `--port 0` to choose a free port.
 Check that the local firewall accepts that port from the LAN and that Wi-Fi
 client isolation is off. No router port forwarding is needed. To try two
 terminals on one machine, host with `--bind 127.0.0.1`.
+
+## Play online
+
+Online tables use the public dealer. The connection is encrypted. You still
+do not need an account.
+
+1. Press `O` (**Host online**) on the Play tab. Enter a table name, then your
+   player name. Share the six-character room code in the lobby.
+2. Everyone else presses `I` (**Join online**), enters a player name and the
+   room code.
+3. The host presses `Enter` once everyone has joined. Play is the same as LAN.
+
+```sh
+./poker --host-online --table "Friday Game" --name Kiwi
+./poker --join-online K7M2PQ --name Hana
+```
+
+If a player drops, River Club tries to reclaim the seat for a short time.
+If the host stays away, the table closes.
+
+The public dealer hostname is stamped into the published game. For a local
+dealer, use `--online-host 127.0.0.1 --online-port 47443 --online-insecure`.
 
 ## Solo chat
 

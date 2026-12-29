@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>River Club - No-limit Texas Hold'em in your terminal</title>
-<meta name="description" content="Play no-limit Texas Hold'em in a terminal, solo against computer players or with friends on your local network. No real money, no accounts.">
+<meta name="description" content="Play no-limit Texas Hold'em in a terminal, solo, on a LAN, or online with a room code. No real money, no accounts.">
 <meta name="theme-color" content="#09121E">
 <meta property="og:type" content="website">
 <meta property="og:title" content="River Club">
-<meta property="og:description" content="No-limit Texas Hold'em in your terminal. Solo or on your local network. No real money, no accounts.">
+<meta property="og:description" content="No-limit Texas Hold'em in your terminal. Solo, LAN, or online. No real money, no accounts.">
 <meta property="og:url" content="__BASE_URL__/">
 <meta property="og:image" content="__BASE_URL__/preview.png">
 <link rel="canonical" href="__BASE_URL__/">
@@ -239,7 +239,7 @@
     <div class="spread" id="start">
       <header class="page felt cover">
         <h1>RIVER CLUB</h1>
-        <p class="tagline">No-limit Texas Hold'em that runs in your terminal. Play solo against the computer, or with friends on your local network.</p>
+        <p class="tagline">No-limit Texas Hold'em that runs in your terminal. Play solo against the computer, with friends on your local network, or online with a room code.</p>
         <p class="facts">No real money. No accounts.</p>
         <ul class="cast" aria-label="The players at the table">
           <li style="--seat:#59F5BE"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2AD59D" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM7 2h1v1h-1z"/><path fill="#394560" d="M2 0h2v1h-2zM1 1h1v1h-1zM1 7h1v1h-1zM6 7h1v1h-1z"/><path fill="#182239" d="M4 0h2v1h-2zM2 1h5v1h-5zM1 2h2v1h-2zM6 2h1v1h-1zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#FFC08C" d="M3 2h3v1h-3zM2 4h4v1h-4zM2 5h1v1h-1z"/><path fill="#C47659" d="M0 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1z"/><path fill="#151428" d="M1 3h1v1h-1zM3 3h2v1h-2zM6 3h1v1h-1z"/><path fill="#59F5BE" d="M2 3h1v1h-1zM5 3h1v1h-1zM3 7h2v1h-2z"/><path fill="#139977" d="M0 4h1v1h-1zM7 4h1v1h-1zM0 5h2v1h-2zM6 5h2v1h-2zM0 6h1v1h-1zM7 6h1v1h-1z"/><path fill="#893F44" d="M3 5h2v1h-2z"/><path fill="#FFF8ED" d="M3 6h2v1h-2z"/></svg>You</li>
@@ -276,7 +276,7 @@
               <p>Open River Club from the Start menu or the desktop.</p>
             </li>
             <li>
-              <p><b>Joining a friend?</b> In the game, press <kbd>J</kbd> on the Play tab, pick a player name and paste the host's invite. You both need to be on the same local network.</p>
+              <p><b>Joining a friend?</b> On a LAN, press <kbd>J</kbd> and paste the host's invite. Online, press <kbd>I</kbd> and enter the room code.</p>
             </li>
           </ol>
           <p class="need"><strong>Check first:</strong> Windows 10 or 11 (64-bit), and a window at least 76&times;21. Maximize it for the best table. <a href="#requirements">Requirements</a></p>
@@ -296,7 +296,7 @@
               <p class="small">If the shell cannot find it, run <code>~/.local/bin/river-club</code> instead. On Linux, the installer also adds River Club to your app launcher.</p>
             </li>
             <li>
-              <p><b>Joining a friend?</b> In the game, press <kbd>J</kbd> on the Play tab, pick a player name and paste the host's invite. You both need to be on the same local network.</p>
+              <p><b>Joining a friend?</b> On a LAN, press <kbd>J</kbd> and paste the host's invite. Online, press <kbd>I</kbd> and enter the room code.</p>
             </li>
           </ol>
           <p class="need"><strong>Check first:</strong> Python 3.10 or newer, and a UTF-8 terminal at least 76&times;21. <a href="#requirements">Requirements</a></p>
@@ -351,6 +351,12 @@
         </ol>
         <p class="small">Windows, Linux and macOS players can share a table. If Windows Firewall asks the first time you host, allow access on private networks.</p>
         <p class="small">LAN games use TCP port 47321. Traffic is <strong>not encrypted</strong>, so only play on a network you trust.</p>
+        <h3>Online (2&ndash;6 players)</h3>
+        <ol>
+          <li>One player presses <kbd>O</kbd> to host online, then shares the room code.</li>
+          <li>Everyone else presses <kbd>I</kbd> and enters that code.</li>
+        </ol>
+        <p class="small">Online games use TLS. No account is needed.</p>
         <span class="folio" aria-hidden="true">5</span>
       </section>
     </div>

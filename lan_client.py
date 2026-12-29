@@ -82,7 +82,8 @@ class Session:
             size = term.view_size(self)
             term.present(self, lobby_frame(size, term.color, term.detail, self.names, self.seat,
                                            self.invite, self.stack, self.level, self.notice, not term.live,
-                                           self.table, self.chat, self.blind, self.growth), self.notice)
+                                           self.table, self.chat, self.blind, self.growth,
+                                           online=getattr(self, "online", False)), self.notice)
         if not term.live:
             print("> ", end="", flush=True)
 

@@ -12,14 +12,16 @@ def _role(i, seat):
     return role + ("  YOU" if i == seat else "")
 
 
-def _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening="5/10"):
+def _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening="5/10",
+             online=False):
     def pair(left, right="", gap="   "):
         if not right:
             return left
         return left + (gap if len(left + gap + right) <= cols else "\n") + right
 
     title = f"TABLE {table}"
-    lines = [title[:cols] if len(title) <= cols else "RIVER CLUB / LAN",
+    fallback = "RIVER CLUB / ONLINE" if online else "RIVER CLUB / LAN"
+    lines = [title[:cols] if len(title) <= cols else fallback,
              pair("Invite:", invite, " "),
              pair(f"{stack:,} chips  Blinds {opening}", blinds)]
     players = []
@@ -62,7 +64,7 @@ def _seat(c, x, y, w, i, names, seat, detail):
 
 
 def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="", plain=False,
-                table="River Club", chat=(), blind=10, growth="double") -> str:
+                table="River Club", chat=(), blind=10, growth="double", online=False) -> str:
     """Draw six seat plates around a copyable invitation on the felt."""
     cols, rows = size
     ready = seat == 0 and len(names) >= 2
@@ -77,7 +79,8 @@ def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="
     notice = "".join(ch if " " <= ch <= "~" else "?" for ch in notice)
     w, h = min(126, cols - 2), min(32, rows - 1)
     if plain or cols < 76 or rows < 21 or len(invite) + 6 > w:
-        return _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening)
+        return _compact(cols, rows, names, seat, invite, stack, blinds, action, notice, table, chat, opening,
+                        online)
 
     c = Canvas(w, h, color)
     c.fill(0, 0, w, 1, PANEL)
@@ -107,7 +110,7 @@ def lobby_frame(size, color, detail, names, seat, invite, stack, level, notice="
     c.center(mid - 1, "  ♦  Invite  ♦  ", GOLD, INK, True)
     c.center(mid, invite, MINT, INK, True)
     if bottom - mid >= 3:
-        share = " Share with players on your LAN "
+        share = " Share this code with friends online " if online else " Share with players on your LAN "
         if chat:
             last = chat[-1]
             share = f" {last['name']}: {last['text']} "[:w - 4]
